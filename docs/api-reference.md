@@ -2415,7 +2415,8 @@ Talk with an AI voice in realtime: the visitor speaks into the microphone and it
 about half a second after they stop, and they can interrupt it (OpenAI `gpt-realtime-2.1-mini`,
 browser to provider over WebRTC). The browser asks for the microphone on the first call. The
 conversation is the local visitor's alone - other players don't hear it - and ends after 10
-minutes, on `stop()`, or when `entity` is destroyed. Connecting takes about 4-5 s. Every
+minutes, on `stop()`, when `entity` is destroyed, or on a phone when the visitor leaves the browser
+(another app, the screen locked). Connecting takes about 4-5 s. Every
 conversation - the instructions and what both sides said - is kept for review by the arrival.space
 team. Requires `ArrivalSpace.VERSION >= 1.24.0`.
 
