@@ -2364,7 +2364,9 @@ visitors at once all count. A new counter starts at 0. API 1.45.0.
 | `spaceId` | `string?` | Another space |
 
 **Returns:** `Promise<{ applied: boolean, value: number } | false>` — `value` is the counter after the call
-(with other visitors' steps in between). `get(key)` lists it like any entry.
+(with other visitors' steps in between). `get(key)` lists it like any entry. `by` is the caller's: a visitor
+with the browser's devtools can send any step, and `min` / `max` still hold. A shared key can't start
+with `claim:`.
 
 #### `ArrivalSpace.pluginStore.claim(key, options?)` / `release(key, options?)`
 
@@ -2570,7 +2572,7 @@ about half a second after they stop, and they can interrupt it (OpenAI `gpt-real
 browser to provider over WebRTC). The browser asks for the microphone on the first call. The
 conversation is the local visitor's alone - other players don't hear it - and ends after 10
 minutes, on `stop()`, when `entity` is destroyed, or on a phone when the visitor leaves the browser
-(another app, the screen locked). Connecting takes about 4-5 s. Every
+(another app, the screen locked, the window losing the focus). Connecting takes about 4-5 s. Every
 conversation - the instructions and what both sides said - is kept for review by the arrival.space
 team. Requires `ArrivalSpace.VERSION >= 1.24.0`.
 
