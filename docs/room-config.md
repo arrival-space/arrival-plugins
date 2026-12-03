@@ -85,6 +85,9 @@ Enterprise; the full export of a space (with its files) and its offline copy nee
 | `hideNavigationPortals` | bool | `false` | Hide the whole NavigationPortals group |
 | `showGrid` | bool | `false` | Show the reference floor grid (auto-forced ON when the scene has no real entities) |
 | `hideUI` | bool | `false` | Hide the entire client UI overlay for visitors *(reload-required)* |
+| `hideRoomInfo` | bool | `false` | Hide the top-left space card (title, creator, description, stats) for everyone; it is back while editing |
+| `hideBuildButton` | bool | `false` | Hide the lower-right **+** button and its prompt (the space agent's "Keep building", visitors' "Ask anything") outside edit mode |
+| `hideControlsHint` | bool | `false` | The first-visit controls hint (WASD / mouse) does not open by itself; the (i) button still opens it. Touch devices never get it |
 
 ---
 
