@@ -2,7 +2,7 @@
   "version": 1,
   "updated_at": "2026-10-09",
   "source": "curated",
-  "total_entries": 69,
+  "total_entries": 70,
   "entries": [
     {
       "path": "examples/ray-probe.mjs",
@@ -525,6 +525,14 @@
       "summary": "Playable 5-octave keyboard built from boxes with no colliders: silhouette outline plus a soft note on hover (glissando as you brush across), a full-force strike on click, and stopPropagation so keys are solid to the pointer.",
       "script_name": "Piano",
       "keywords": ["piano", "keyboard", "music", "note", "instrument", "play", "outline", "silhouette", "highlight", "setOutline", "hover", "click", "stopPropagation", "onEntityClick", "onEntityHover", "webaudio", "sound", "synth", "procedural geometry"]
+    },
+    {
+      "path": "examples/visibility-groups.mjs",
+      "kind": "example",
+      "title": "Visibility Groups",
+      "summary": "Toggle named groups of scene content from one panel (buttons or a dropdown, independent or single-select). Each group's entity-picker array takes single entities and whole content folders (stored as \"folder:<id>\"): folders flip the native hidden flag in roomData.contentFolders and fire ReactUI.EVENT.FOLDER_VISIBILITY_CHANGED (this visit only, restored on destroy), entities set entity.enabled.",
+      "script_name": "Visibility Groups",
+      "keywords": ["visibility groups", "VisibilityGroups", "layers", "show hide", "toggle visibility", "hide content", "content folders", "contentFolders", "folder visibility", "FOLDER_VISIBILITY_CHANGED", "entity picker", "filterTypes", "folder:", "hidden", "entity.enabled", "single select", "dropdown", "groups panel"]
     },
     {
       "path": "examples/speaking-sign.mjs",

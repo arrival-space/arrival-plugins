@@ -132,7 +132,15 @@ const { entity } = await this.createModel('assets/urn.glb', { position: [0, 0, 0
 ```
 
 Give meshes a Principled BSDF material — base colour, metallic, roughness and emission
-all survive the export. For a **patterned** surface, prefer generating the texture with
+all survive the export.
+
+How the engine reads the GLB:
+
+- Two UV sets: `TEXCOORD_0` and `TEXCOORD_1`. A texture on `TEXCOORD_2` or higher is sampled with
+  `TEXCOORD_1`.
+- `COLOR_0` multiplies the base colour (and specular); its alpha is not used as opacity — that needs
+  `material.opacityVertexColor = true` on the loaded material (with a `blendType` or `alphaTest`, then
+  `material.update()`). For a **patterned** surface, prefer generating the texture with
 `generate_image` and applying it via `ArrivalSpace.loadTexture`: that keeps it swappable
 in the editor, where baking it into the GLB does not.
 

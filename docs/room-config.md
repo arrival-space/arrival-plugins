@@ -49,10 +49,27 @@ change hot-applies to connected viewers without a reload.
 |---|---|---|---|---|
 | `roomTitle` | string | `"Untitled"` | ≤50 chars; empty→`"Untitled"` | Space name (header, gate title, `document.title`, SEO) |
 | `roomDescription` | string | `""` | ≤2048 chars; HTML rendered if it contains `<…>` | Description board / meta text |
-| `roomPrivacy` | enum | `"Open"` | `Open` \| `Closed` \| `Link Only` | Visibility. `Closed`=owner only; `Link Only`=unlisted (Pro) |
+| `roomPrivacy` | enum | `"Open"` | `Open` \| `Closed` \| `Link Only` | Visibility. `Closed`=owner only; `Link Only`=unlisted (Creator plan and up) |
 | `roomPassword` | string | `""` | free text | Entry code; only meaningful with `Link Only`. Cleared if privacy leaves Link Only |
 | `allowRemix` | bool | `false` | | Others may remix/duplicate the space |
 | `allowVisitorPropertyView` | bool | `false` | | Registered visitors get a read-only properties panel *(valid key; no UI control in the current build)* |
+
+**Plan-gated settings.** The server checks the space owner's plan on every RoomInfo write (in-app
+editor, vibe, space agent, CLI, API). Plans in order: Essentials (free), Creator, Creator+, Business,
+Business Premium (internally Business Plus), Enterprise; each includes everything below it.
+
+| setting | needs |
+|---|---|
+| `roomPrivacy: "Link Only"` | Creator |
+| `customAvatar` | Creator |
+| `roomPassword` | Business |
+| `disableBranding`, `customBrandingIcon` | Enterprise |
+
+A write that switches one of these on without the plan keeps that key's stored value (a new space gets
+`Closed` instead of Link Only), writes the rest, and reports `<setting> needs the <plan> plan, not
+applied`. A setting the space already has stays after a downgrade. Outside room.json: the Space
+Permissions panel (named editors and viewers) opens only for the owner on Business, Business Premium or
+Enterprise; the full export of a space (with its files) and its offline copy need Creator or up.
 
 ---
 
@@ -60,7 +77,7 @@ change hot-applies to connected viewers without a reload.
 
 | key | type | default | effect |
 |---|---|---|---|
-| `hideArchitecture` | bool | `false` | Hide the default hub (gates, stage, walls, ceiling, logo). Also disables wall collision. When hidden, the styling colors/textures below have nothing to act on |
+| `hideArchitecture` | bool | `false` | Hide the default hub (gates, stage, walls, ceiling, logo). Also disables wall collision (an invisible ground replaces the floor, §10). When hidden, the styling colors/textures below have nothing to act on. The 7 hub gates are part of the hub: this is the only key that hides them, all at once |
 | `hideRoomTitle` | bool | `false` | Hide the 3D room-title text |
 | `hideBackPortal` | bool | `false` | Hide the back navigation portal |
 | `hideFeaturedPortal` | bool | `false` | Hide the featured portal |
@@ -199,9 +216,17 @@ Force a custom avatar for every visitor to the space.
 
 | key | type | default | effect |
 |---|---|---|---|
-| `disableWallCollision` | bool | `false` | Disable hub wall collision |
-| `disableFloorCollision` | bool | `false` | Disable floor collision |
+| `disableWallCollision` | bool | `false` | Disable hub wall collision (walls, ceiling) |
+| `disableFloorCollision` | bool | `false` | No invisible ground (below) |
 | `customCollisionBox` | object | — | Custom collision-box config |
+
+**The invisible ground.** With `hideArchitecture` or `disableWallCollision` the hub's own collision is
+off and an invisible ground takes its place: a static box (scene entity `groundCollision`, tag
+`walkable`) 60 × 60 units with its top at y 0 (or at `ArrivalSpace.setGroundHeight`). It follows the
+player: once they are more than 27 units from its centre along x or z it is rebuilt centred under them, so
+what it covers changes as the player moves. `disableFloorCollision: true` means no ground at all. With
+`hideArchitecture` and `disableFloorCollision` not `false`, it is also removed once the main asset's
+collision mesh loads.
 
 *(Main-asset collision — `noCollision` — is a per-space main-asset flag, see §14.)*
 
@@ -361,7 +386,10 @@ records. Setting them on `RoomInfo.data` does nothing.
   lcc2_quality, lcc2_environment } }, defaultDesktopPreset, defaultMobilePreset,
   enableDebugUI, colorizeLod, … }` (VR presets `quest` / `vision-pro`;
   `lcc2_quality` 0–100, default 80). A `splatBudget` in an entity's preset is
-  not read: the splat budget is the room's `splatBudgets` (section 11). Generation params `lodLevels`,
+  not read: the splat budget is the room's `splatBudgets` (section 11). A preset's `cullDistance`
+  (world units, `0`/unset = off) is applied by the platform to the streamed LOD tree: parts whose
+  nearest point is farther than that from the camera are not drawn. Engine 2.22's gsplat component has no
+  `cullDistance` of its own. Generation params `lodLevels`,
   `lodChunkCount`, `lodChunkExtent`, `lodEngine` are entity-level too.
 - **Collision generation** — `collisionDensity`, `collisionTriangles`,
   `collisionVoxel`, `collisionRadius`, `collisionMinOpacity`, `collisionMaxScale`
@@ -370,7 +398,10 @@ records. Setting them on `RoomInfo.data` does nothing.
   video plane neither casts nor receives them). The room's `noAssetShadows` is the main asset's only.
 - **Model collision on/off** (the editor's "Enable Collision") — entity `data`:
   `noCollision: true` turns it off; a GLB above the editor's vertex limit gets no
-  collider unless `allowHighPolyCollision: true` (the toggle sets both).
+  collider unless `allowHighPolyCollision: true` (the toggle sets both). `collisionUrl`: a GLB
+  loaded as the entity's collider (a splat's generated collision mesh, or one for a model); not
+  read with `noCollision: true`, on an image or cutscene, or when the entity has a `data.collision`
+  shape.
 - **Transparent Depth Prepass** (the editor's toggle of that name) — entity `data`:
   `transparentDepthPrepass: true` draws a GLB's texture-transparent parts only where
   they are its front-most layer, so the model doesn't show its own far side or

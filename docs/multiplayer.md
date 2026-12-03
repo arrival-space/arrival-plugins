@@ -185,8 +185,17 @@ ArrivalSpace.net.on('MyEvent', (data, sender) => {
 });
 ```
 
-`sender` is looked up from ids the sending client puts in the message; the server does not
-stamp them, so a visitor with the browser's devtools can send as someone else.
+`sender.verified` (API 1.45.0) is `true` when the realtime server names the sender: it stamps every room
+and direct message with the sending connection, and with its user once that user's login vouched for the
+connection (every client does this on joining). Then `sender.userID` and `sender.isOwner` come from that stamp and
+can't be forged. Otherwise `sender` is looked up from ids the sending client writes into the message, which a
+visitor with the browser's devtools can change. Messages from `sendToSpace` carry no stamp.
+
+### Message Retention
+
+The multiplayer server relays a message to the connections in the room at that moment and keeps
+nothing: no history, no replay to a player who joins later, and message contents are not written to
+its logs (`send`, `sendTo` and `sendToSpace` alike).
 
 ### Messages to Other Spaces
 

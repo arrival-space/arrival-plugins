@@ -1629,6 +1629,26 @@ declare namespace ArrivalSpace {
          * Delete own entry for a key.
          */
         delete(key: string, options?: PluginStoreDeleteOptions): Promise<boolean>;
+
+        /**
+         * Add to a counter, atomically: concurrent increments all count. A new counter starts at 0. `shared`: one
+         * counter for the whole space instead of the visitor's own. With `min` / `max` a step past them is not taken
+         * (applied false). Resolves the counter's value after it. VERSION >= 1.45.0
+         * @example
+         * // a rock 10 hits can deplete: every hit counts once, whoever hits it
+         * const r = await ArrivalSpace.pluginStore.increment("rock-7", 1, { shared: true, max: 10 });
+         * if (r && r.applied) giveOre();
+         */
+        increment(key: string, by?: number, options?: { shared?: boolean; min?: number; max?: number; spaceId?: string }): Promise<{ applied: boolean; value: number } | false>;
+
+        /**
+         * Claim a key until it expires (default 60 s, at most 3600): one owner at a time, e.g. a seat or a game slot.
+         * The owner's claim again renews it. `owner` is the user id holding it, `expiresAt` in ms. VERSION >= 1.45.0
+         */
+        claim(key: string, options?: { seconds?: number; spaceId?: string }): Promise<{ mine: boolean; owner: string; expiresAt: number } | false>;
+
+        /** Free the visitor's own claim on a key. VERSION >= 1.45.0 */
+        release(key: string, options?: { spaceId?: string }): Promise<boolean>;
     }
 
     /**
@@ -1886,6 +1906,11 @@ declare namespace ArrivalSpace {
         socketId: string | null;
         /** The space the sender's client is in, on messages sent with net.sendToSpace (set by the server; anyone in that space can send) */
         fromSpaceId?: string;
+        /**
+         * On a received message: true when the realtime server, not the message, names the sender (its connection
+         * was vouched for with the user's login), so userID / isOwner can't be forged. VERSION >= 1.45.0
+         */
+        verified?: boolean;
     }
 
     /** Send options for net.send() */
@@ -2635,6 +2660,15 @@ declare namespace ArrivalSpace {
      * asked first. Signed-in visitors only. `error`: "not signed in", "not a GLB", "declined", or the
      * upload's. Requires `ArrivalSpace.VERSION >= 1.45.0`.
      */
+    /**
+     * Another space's card, as a gate to it shows it: title, owner, visits and screenshot (null until it has one).
+     * `space`: its id, link or a user's unique name. Null when there is no such space. VERSION >= 1.45.0
+     */
+    function getSpaceInfo(space: string): Promise<{
+        spaceId: string; title: string; description: string; ownerId: string; ownerName: string;
+        visits: number; screenshotUrl: string | null;
+    } | null>;
+
     function saveAvatar(
         glb: ArrayBuffer | Uint8Array | Blob,
         options?: { name?: string },
@@ -2666,7 +2700,7 @@ declare namespace ArrivalSpace {
      * Show or hide the app's built-in UI ("UI Game Overlay" — HUD, overlays, name tags) for
      * immersive viewports.
      */
-    function setAppUIVisible(visible: boolean, keepMobileControls?: boolean): void;
+    function setAppUIVisible(visible: boolean, keepMobileControls?: boolean, options?: { restoreButton?: boolean }): void;
 
     // ═══════════════════════════════════════════════════════════════════════════
     // LIGHTING — splat lighting and probes
