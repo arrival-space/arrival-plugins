@@ -207,7 +207,7 @@ Force a custom avatar for every visitor to the space.
 
 ---
 
-## 11. Performance / GPU textures  *(panel: Content › GPU Memory › GPU Textures)*
+## 11. Performance / GPU textures  *(panel: Content › GPU Memory › GPU Textures; in Explore's editor: Editor Settings › Storage › GPU memory)*
 
 Reduce VRAM use (not download size) by downscaling textures, separately per
 platform.
@@ -366,6 +366,8 @@ records. Setting them on `RoomInfo.data` does nothing.
 - **Collision generation** — `collisionDensity`, `collisionTriangles`,
   `collisionVoxel`, `collisionRadius`, `collisionMinOpacity`, `collisionMaxScale`
   → entity `data`.
+- **Model shadows** — entity `data.noAssetShadows: true`: a placed model casts no shadows (a
+  video plane neither casts nor receives them). The room's `noAssetShadows` is the main asset's only.
 - **Model collision on/off** (the editor's "Enable Collision") — entity `data`:
   `noCollision: true` turns it off; a GLB above the editor's vertex limit gets no
   collider unless `allowHighPolyCollision: true` (the toggle sets both).

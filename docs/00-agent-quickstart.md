@@ -39,6 +39,8 @@ export class MyPlugin extends ArrivalScript {
 - Use `isEnabled` (or similar) instead of `enabled`.
 - Keep plugin properties serializable (number, boolean, string, color hex, vec3-like object).
 - If your plugin allocates resources, clean them up in `destroy()`.
+- A plugin's script is at most 2 MB (2,097,152 characters). A bigger one is refused wherever it is
+  added to a space (a copy, Save as New, the editor, the API) - only the space agent's own save skips the check.
 
 ## Lifecycle Hooks
 

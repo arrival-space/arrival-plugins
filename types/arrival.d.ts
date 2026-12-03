@@ -1918,8 +1918,8 @@ declare namespace ArrivalSpace {
         function send(type: string, data?: object, options?: SendOptions): void;
 
         /**
-         * Send a message to a specific player (direct/private message).
-         * 
+         * Send a message to a specific player (direct/private message): every connection of that user in this space.
+         *
          * @param targetUserId - The target player's user ID
          * @param type - Message type/channel
          * @param data - Message payload (must be JSON-serializable)
@@ -1933,6 +1933,19 @@ declare namespace ArrivalSpace {
          * ArrivalSpace.net.sendTo(player.userID, 'Game:invite', { gameId: '123' });
          */
         function sendTo(targetUserId: string, type: string, data?: object): void;
+
+        /** The visitor's own microphone in voice chat is on (as the mic button shows it). VERSION >= 1.45.0 */
+        const micOn: boolean;
+
+        /**
+         * The mic button's press: turns the visitor's microphone on or off. On only from the visitor's own click or
+         * key press (call it in a click handler). `false` when this Space has no voice chat for the visitor (voice
+         * off, incognito) or when switching on without a click or key press. VERSION >= 1.45.0
+         */
+        function toggleMic(): boolean;
+
+        /** cb(on) whenever the visitor's microphone goes on or off. Returns a function that stops it. VERSION >= 1.45.0 */
+        function onMicChanged(cb: (on: boolean) => void): () => void;
 
         /**
          * Send a message to the players in another space of the same creator as this space ('*': all of them);
@@ -2615,6 +2628,17 @@ declare namespace ArrivalSpace {
         partsToSet: Record<string, string | null>,
         options?: { tints?: Record<string, any>; gender?: string },
     ): Promise<{ ok: boolean; error?: string }>;
+
+    /**
+     * Save a GLB avatar the vibe made (a combined outfit, a generated character) to the visitor's own
+     * avatars, where they can wear it in any space: kept on its own skeleton, or none. The visitor is
+     * asked first. Signed-in visitors only. `error`: "not signed in", "not a GLB", "declined", or the
+     * upload's. Requires `ArrivalSpace.VERSION >= 1.45.0`.
+     */
+    function saveAvatar(
+        glb: ArrayBuffer | Uint8Array | Blob,
+        options?: { name?: string },
+    ): Promise<{ ok: boolean; avatarURL?: string; error?: string }>;
 
     /**
      * Show the local player as the avatar file at `url` to everyone in the space (later joiners

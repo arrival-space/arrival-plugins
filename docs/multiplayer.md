@@ -130,7 +130,7 @@ ArrivalSpace.net.send('Chat:message', {
     text: 'Hello everyone!' 
 });
 
-// Direct message to one player
+// Direct message to one player (every connection of that user in this space: two tabs, app and browser)
 ArrivalSpace.net.sendTo(targetUserId, 'Chat:whisper', {
     text: 'psst'
 });
@@ -180,9 +180,13 @@ ArrivalSpace.net.on('MyEvent', (data, sender) => {
     sender.avatar;    // Avatar URL
     sender.isOwner;   // Is room owner?
     sender.entity;    // Their avatar entity (if visible)
+    sender.socketId;  // The sending connection (a user can be here more than once)
     sender.fromSpaceId; // Sending space, on messages sent with sendToSpace
 });
 ```
+
+`sender` is looked up from ids the sending client puts in the message; the server does not
+stamp them, so a visitor with the browser's devtools can send as someone else.
 
 ### Messages to Other Spaces
 
@@ -523,6 +527,9 @@ textureUrl = attribute('', {
 |--------|-------------|
 | `send(type, data)` | Send message to other players |
 | `sendTo(targetUserId, type, data)` | Send message to one specific player |
+| `micOn` | The visitor's own microphone is on (1.45.0) |
+| `toggleMic()` | The mic button's press; switches on only from the visitor's own click or key press. `false` when the Space has no voice chat for the visitor, or switching on without one (1.45.0) |
+| `onMicChanged(cb)` | `cb(on)` whenever the visitor's microphone goes on or off; returns the unsubscribe (1.45.0) |
 | `sendToSpace(spaceId, type, data)` | Send message to the players of another space of the same creator (`'*'`: all of them) |
 | `mutePlayer(userId)` | Switch a player's mic off (`'*'`: everyone who can't edit); only for editors of the space |
 | `kickPlayer(userId)` | Remove a player from the space; only for editors of the space |

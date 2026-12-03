@@ -211,6 +211,9 @@ Temporarily lock/unlock movement keys while typing in UI fields. When locking, a
 
 `boolean` — `true` if running on a touch/mobile device.
 
+The app the space runs in is `window.arrivalApp`: `'quest'`, `'windows'` or `'mac'` in arrival.space's
+own apps, `undefined` in a browser.
+
 #### `getLeftStick()`
 
 Get the current left virtual joystick input (movement stick on mobile).
@@ -637,6 +640,10 @@ Create a `pc.StandardMaterial`.
   `mesh.setNormals(pc.calculateNormals(positions, indices))` (lines: any constant normal).
 - A custom shader that fails to compile is logged as an error with the GL message (console and
   `getVibeLogs()`); meshes drawn with it are not rendered.
+- UV transform per map: `<map>Tiling`, `<map>Offset` (`pc.Vec2`) and `<map>Rotation` (degrees), e.g.
+  `diffuseMapTiling`, `normalMapRotation`.
+- `raycastScreen` / `raycastVisual` see through meshes drawn with a `pc.ShaderMaterial` whose fragment
+  code has no `DEPTH_PICK_PASS` branch (such a shader writes no pick depth).
 
 ---
 
@@ -978,6 +985,11 @@ Clicks and taps on the ground stop walking the player there; the camera still or
 movement keys still work. In VR it also stops the controller trigger / hand pinch from
 teleporting the player to the floor the ray points at. Several vibes can hold it at once.
 
+Click-to-walk goes to colliders tagged `walkable` (the room's own floor; a plugin's or model's
+collider is not walkable unless its entity has the tag), within 11 × `worldScale` / 0.7 of the space's
+origin (XZ: 15.7 m at `worldScale` 1). A room that hides its architecture has no such limit and, with no
+floor under the click, walks to a level plane at the last ground height.
+
 **Returns:** `() => void` - gives click-to-walk back (safe to call twice). Call it in `destroy()`.
 
 #### `ArrivalSpace.disableXrTurn()`
@@ -1185,7 +1197,8 @@ Same path as the platform's own spawn/teleport — no physics sweep between the 
 
 **Returns:** `boolean` — `false` if there is no local player or the position isn't finite.
 
-Pass one of `azimuth` or `forward`; both set the first/third-person look direction. Without
+Pass one of `azimuth` or `forward`; both set the first/third-person look direction and turn the
+avatar's body with it (the body others see too). Without
 either, the player keeps their current heading, which is why a plugin that teleports someone
 to face a painting or down a corridor has to say so explicitly.
 
@@ -1726,7 +1739,7 @@ Create a controllable NPC with avatar, animation, and optional interaction helpe
 
 Supports:
 - spawn/transform options (`position`, `rotation`, `scale`, `parent`). `scale` is the NPC root's scale, default `1`. The avatar inside is already shown at the space's `worldScale` like the player's, so `1` is a normal-size human; don't multiply by `worldScale` again.
-- avatar setup (`avatarUrl`, `avatarConfig`, `avatarParts`, `avatarGender`) — `avatarConfig: { type: 'vrm', url }` takes an uploaded VRM avatar or any `.vrm` file URL (VRM 0 or 1); its humanoid rig comes from the file, and a raw `.vrm` idles and walks with the catalog's `idle` / `walking` clips until `animations` or `setAnimation` give it others
+- avatar setup (`avatarUrl`, `avatarConfig`, `avatarParts`, `avatarGender`) — `avatarConfig: { type: 'vrm', url }` takes an uploaded VRM avatar or any `.vrm` file URL (VRM 0 or 1); its humanoid rig comes from the file, and a raw `.vrm` idles and walks with the catalog's `idle` / `walking` clips until `animations` or `setAnimation` give it others. `avatarUrl` also takes a saved splat, mesh or VRM avatar's URL (`/splat_avatar_`, `/mesh_avatar_`, `/vrm_avatar_`, as `getUser().avatar` gives it, decoded)
 - movement tuning (`speed`, `turnSpeed`, `stopDistance`)
 - optional custom animation refs (`animations.idle`, `animations.walk`, `animations.jump`) — each accepts a catalog/GLB clip **or a raw Mixamo `.fbx` URL**, which the platform converts to a generic clip on the fly and retargets onto the avatar (VRM and modular/RPM); no pre-conversion needed
 - optional interaction callbacks (`onClick`, `onHoverEnter`, `onHoverLeave`)
@@ -1820,6 +1833,21 @@ const config = await ArrivalSpace.getAvatarConfig();
 //   tints: { skinColor: "C87448", hairColor: "2C1810" },
 //   gender: "male" }
 ```
+
+#### `ArrivalSpace.saveAvatar(glb, options?)`
+
+Save a GLB avatar the vibe made (a combined outfit, a generated character) to the visitor's own avatars,
+where they can wear it in any space. It is kept as given: on its own skeleton (the platform's humanoid rig
+animates; Mixamo names are mapped), or none. The visitor confirms in a dialog first. Signed-in visitors only.
+Requires `ArrivalSpace.VERSION >= 1.45.0`.
+
+| Param | Type | Description |
+|-------|------|-------------|
+| `glb` | `ArrayBuffer \| Uint8Array \| Blob` | The binary glTF |
+| `options.name` | `string` | Its name in the avatar list (default `"Avatar"`) |
+
+**Returns:** `Promise<{ ok: boolean, avatarURL?: string, error?: string }>` — `error`: `"not signed in"`,
+`"not a GLB"`, `"declined"` (the visitor said no), or the upload's.
 
 #### `ArrivalSpace.setAvatarParts(partsToSet, options?)`
 
@@ -2171,9 +2199,10 @@ Plugin file helpers use `plugins/<fileName>` under user storage.
 
 #### `ArrivalSpace.saveUserFile(fileName, data, mimeType?)`
 
-Save file content under current user's plugin folder.
-
-Default MIME type: `'application/json'`
+Save file content under current user's plugin folder. `data` is the file's content (string, Blob
+or ArrayBuffer); `fileName` its name. Any size up to the plan's per-file upload limit and the user's
+remaining storage, kept in the user's storage (a file that doesn't fit is refused with a dialog to the
+user). `mimeType` is ignored.
 
 **Returns:** `Promise<string | false>` (URL or `false`)
 
@@ -2200,7 +2229,8 @@ Get public URL for plugin file.
 ### Plugin Store (`ArrivalSpace.pluginStore`)
 
 A small shared store per space for lists that many visitors add to — best times, votes, high
-scores. Any logged-in visitor can write; everyone in the space reads the same entries.
+scores. Every visitor can read and write, guests included (a guest has a guest account); everyone in the
+space reads the same entries.
 
 - Values are strings up to 1024 characters (stringify objects yourself); keys up to 64.
 - `numval` is a number the server sorts by, so a leaderboard is one `get` call.
