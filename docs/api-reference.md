@@ -2870,6 +2870,10 @@ The engine is PlayCanvas v2. The v1 API is gone: no `model` component (use `rend
 - `pc.GltfExporter` writes a vertex stream with a custom semantic (`pc.SEMANTIC_ATTR0`–`15`) as an
   attribute named `""`, and writes no `normalized` flag on accessors: a normalized integer stream
   (8-bit vertex colours) reads back as raw integers.
+- `texture.setSource(canvas)` with a canvas of another size than the texture had keeps the old GPU storage on
+  WebGL: the panel turns black or shows a stale part (GL error "offset overflows texture dimensions"). For a
+  new size, create a new `pc.Texture` and assign it to the material; `setSource` / `upload()` only for the
+  same size.
 - The plugin's entity takes its entity's position and rotation, never its `data.scale`: size what the
   vibe creates itself (e.g. `this.createModel(url, { scale })`).
 
