@@ -85,7 +85,7 @@ export class PresenterMode extends ArrivalScript {
         this._offs = [
             ArrivalSpace.net.on(POSE, (d) => this._onPose(d)),
             ArrivalSpace.net.on(STOP, (d) => String(d.senderId) === this._remote?.userID && this._release()),
-            ArrivalSpace.net.on(GATHER, (d) => this._hopNear(new pc.Vec3(d.a[0], d.a[1], d.a[2]))),
+            ArrivalSpace.net.on(GATHER, (d) => this._gathered(d)),
             ArrivalSpace.net.onPlayerJoin(() => this._render()),
             ArrivalSpace.net.onPlayerLeave((p) => {
                 if (String(p.userID) === this._remote?.userID) this._release();
@@ -219,6 +219,13 @@ export class PresenterMode extends ArrivalScript {
             && ArrivalSpace.getPlayer().getPosition().distance(r.avatar) > 8) {
             this._hopNear(r.avatar);
         }
+    }
+
+    /** Next to the presenter's avatar, and back in the presentation: a viewer who flew off would only see their
+     * avatar move while their free cam stays where it is. */
+    _gathered(d) {
+        this._hopNear(new pc.Vec3(d.a[0], d.a[1], d.a[2]));
+        if (this._remote && !this._following) this.follow();
     }
 
     follow() {
