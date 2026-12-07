@@ -14,7 +14,7 @@ bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.export_scene.gltf(filepath='urn.glb', export_format='GLB', export_apply=True)
 ```
 
-- The **first `.glb`** becomes the space asset, at the `path` you passed to the tool.
+- The **first `.glb` by file name** (alphabetical, not the order they were written) becomes the space asset, at the `path` you passed to the tool.
 - **Everything else you write comes back as a URL** — a preview render, a stats JSON,
   alternate variants. Nested directories are fine. Nothing is thrown away.
 - `print()` output comes back too, and so does the full traceback if the script raises.

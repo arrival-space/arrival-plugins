@@ -2167,7 +2167,8 @@ List spaces for current user or a target user.
 
 List currently loaded plugins in the room.
 
-**Returns:** `Array<{ id: string, url: string, entity: pc.Entity, name: string }>`
+**Returns:** `Array<{ id: string, url: string, entity: pc.Entity, name: string }>` — `name` is the entity's name in the
+Content panel (e.g. `"New Vibe 94085"`), its class's `scriptName` only when the entity has none; match a plugin by `url` or `id`.
 
 #### `ArrivalSpace.createPlugin(code, options?)`
 
