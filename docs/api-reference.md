@@ -2874,6 +2874,9 @@ The engine is PlayCanvas v2. The v1 API is gone: no `model` component (use `rend
   WebGL: the panel turns black or shows a stale part (GL error "offset overflows texture dimensions"). For a
   new size, create a new `pc.Texture` and assign it to the material; `setSource` / `upload()` only for the
   same size.
+- `quat.slerp(a, b, alpha)` ignores `alpha` when `a` and `b` are less than ~0.1° apart and returns their
+  midpoint, a jump in per-frame smoothing (`alpha` ≈ 0.04 moves halfway at once). Smooth small turns with
+  your own normalized lerp.
 - The plugin's entity takes its entity's position and rotation, never its `data.scale`: size what the
   vibe creates itself (e.g. `this.createModel(url, { scale })`).
 

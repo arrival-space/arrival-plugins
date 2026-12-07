@@ -211,7 +211,7 @@ Force a custom avatar for every visitor to the space.
 | `customAvatarWalking` | url | Walk animation clip |
 | `customAvatarJumping` | url | Jump animation clip |
 | `customAvatarYRotation` | number | Spawn Y-rotation |
-| `customAvatarScale` | number | Avatar scale |
+| `customAvatarScale` | number | Scale of the `customAvatar` mesh, nothing else: the player's capsule and camera keep their size; without `customAvatar` it does nothing |
 
 ---
 
