@@ -89,8 +89,8 @@
       "path": "docs/properties.md",
       "kind": "doc",
       "title": "Properties",
-      "summary": "Explains supported property types, static property schema, dynamic options, vec3 fields, file/asset upload fields (editor: 'asset'), restricting upload file types via the 'accept' extension list, growable array/list properties (array: true, entity and text rows), and runtime updates in the editor UI.",
-      "keywords": ["properties", "schema", "editor ui", "numbers", "boolean", "string", "color", "vec3", "asset", "upload", "file", "url", "glb", "texture", "accept", "restrict", "extension", "file type", "file types", "array", "list", "repeatable", "add row"]
+      "summary": "Explains supported property types, static property schema, dynamic options, vec3 fields, file/asset upload fields (editor: 'asset'), restricting upload file types via the 'accept' extension list, growable array/list properties (array: true, itemType, maxItems, typed rows), multiline text (multiline: true), conditional fields (enabledBy / visibleBy, '!name' for the opposite), number step, the keys attribute() accepts, and runtime updates in the editor UI.",
+      "keywords": ["properties", "schema", "editor ui", "numbers", "boolean", "string", "color", "vec3", "asset", "upload", "file", "url", "glb", "texture", "accept", "restrict", "extension", "file type", "file types", "array", "list", "itemType", "maxItems", "repeatable", "add row", "multiline", "textarea", "enabledBy", "visibleBy", "conditional", "step", "attribute"]
     },
     {
       "path": "docs/sequences.md",

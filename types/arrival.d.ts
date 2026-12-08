@@ -186,8 +186,20 @@ interface AttributeOptions {
     editor?: string;
     /** Optional file picker accept map for asset-backed string fields */
     acceptedFiles?: Record<string, string[]>;
+    /** Render as a growable list (only needed when the default isn't already an array) */
+    array?: boolean;
+    /** Row editor for a list that starts empty */
+    itemType?: 'vec3' | 'color' | 'number' | 'boolean' | 'asset' | 'entity' | 'string';
+    /** Maximum number of rows in a list */
+    maxItems?: number;
     /** Optional editor placeholder */
     placeholder?: string;
+    /** Text area instead of a single-line text field */
+    multiline?: boolean;
+    /** Another parameter's name ('!name' for its opposite): the field is greyed out while it is off */
+    enabledBy?: string;
+    /** Another parameter's name ('!name' for its opposite): the field is hidden while it is off */
+    visibleBy?: string;
     /** Enable network synchronization with automatic late-joiner sync (default: false) */
     sync?: boolean;
     /** Who can modify synced values: 'any' | 'owner' | 'self' (default: 'any') */
