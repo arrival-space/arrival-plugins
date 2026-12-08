@@ -733,8 +733,8 @@ declare namespace ArrivalSpace {
         transparent?: boolean;
         /** Background color when not transparent (default: '#222222') */
         backgroundColor?: string;
-        /** Link click handler */
-        onAnchorClick?: (anchor: HTMLAnchorElement) => void;
+        /** Called when an anchor in the panel's HTML is clicked, with its href */
+        onClick?: (href: string) => void;
     }
 
     interface DisposeEntityOptions {
