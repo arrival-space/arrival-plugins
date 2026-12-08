@@ -2882,6 +2882,10 @@ The engine is PlayCanvas v2. The v1 API is gone: no `model` component (use `rend
   WebGPU. Flip the drawing or the UVs instead.
 - Setting a particle system's graph (`velocityGraph`, `colorGraph`, `scaleGraph`, …) rebuilds its GPU
   textures without freeing the old ones: GPU memory grows with every set. Set graphs once, not per frame.
+- A GLSL `pc.ShaderMaterial` is transpiled for WebGPU, where a `sampler2D` cannot be a function parameter
+  and a texture read inside a branch or loop that depends on a value (non-uniform control flow) is invalid:
+  the pipeline fails and the whole frame is black, with only GPU warnings in the console (no shader error).
+  Read textures at the top level of `main`; such a shader works on WebGL2.
 - The plugin's entity takes its entity's position and rotation, never its `data.scale`: size what the
   vibe creates itself (e.g. `this.createModel(url, { scale })`).
 

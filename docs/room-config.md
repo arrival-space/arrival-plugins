@@ -78,7 +78,7 @@ Enterprise; the full export of a space (with its files) and its offline copy nee
 | key | type | default | effect |
 |---|---|---|---|
 | `hideArchitecture` | bool | `false` | Hide the default hub (gates, stage, walls, ceiling, logo). Also disables wall collision (an invisible ground replaces the floor, §10). When hidden, the styling colors/textures below have nothing to act on. The 7 hub gates are part of the hub: this is the only key that hides them, all at once |
-| `hideRoomTitle` | bool | `false` | Hide the 3D room-title text |
+| `hideRoomTitle` | bool | `false` | Hide the large 3D room-title text; the hub's description board keeps its title (it goes with `hideArchitecture`) |
 | `hideBackPortal` | bool | `false` | Hide the back navigation portal |
 | `hideFeaturedPortal` | bool | `false` | Hide the featured portal |
 | `hideHomePortal` | bool | `false` | Hide the home portal |
