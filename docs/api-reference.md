@@ -2877,6 +2877,11 @@ The engine is PlayCanvas v2. The v1 API is gone: no `model` component (use `rend
 - `quat.slerp(a, b, alpha)` ignores `alpha` when `a` and `b` are less than ~0.1° apart and returns their
   midpoint, a jump in per-frame smoothing (`alpha` ≈ 0.04 moves halfway at once). Smooth small turns with
   your own normalized lerp.
+- On WebGPU a texture from a canvas, video or `ImageBitmap` is uploaded upright whatever its `flipY`
+  (WebGL honours `flipY`): a canvas texture with `flipY: true` that looks right on WebGL is upside down on
+  WebGPU. Flip the drawing or the UVs instead.
+- Setting a particle system's graph (`velocityGraph`, `colorGraph`, `scaleGraph`, …) rebuilds its GPU
+  textures without freeing the old ones: GPU memory grows with every set. Set graphs once, not per frame.
 - The plugin's entity takes its entity's position and rotation, never its `data.scale`: size what the
   vibe creates itself (e.g. `this.createModel(url, { scale })`).
 

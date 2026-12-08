@@ -122,7 +122,7 @@ Colors are hex; textures/logos are image URLs (in a space workspace, an
 | `skyboxImage` | url | — | image / `.hdr` | Skybox environment image, 2:1 equirectangular; its detail is width ÷ 360 px per degree (a 1080p view shows ~18 px per degree); empty = default env map |
 | `skyboxType` | enum | `"infinite"` | `dome` \| `box` \| `infinite` | Projection geometry (`dome`/`box` also use `skyboxScale` + `skyboxTripodY`) |
 | `skyboxHidden` | bool | `false` | | Hide the sky visually but keep it as a light source (good for black-bg splats) |
-| `skyboxShadow` | bool | `false` | | Skybox casts sun/environment shadows |
+| `skyboxShadow` | bool | `false` | | With a `skyboxImage`: a shadow-catching ground plane (y = -0.02, ~30 m across) shows the scene's shadows on the sky's ground; it hides what lies below it, e.g. water under y = 0 |
 | `skyboxIntensity` | number | `3` | 0–10 | Skybox / environment-light brightness *(same key appears in Lighting)* |
 | `skyboxRotation` | number | `180` | 0–360 | Skybox Y-rotation (deg) |
 | `skyboxScale` | number | `100` | ≥0 | Dome/box radius *(set via the HDRI upload dialog)* |
@@ -202,11 +202,11 @@ All of these are **sub-fields of the single `framePosteffectParams` object**, e.
 
 ## 9. Avatar overrides  *(advanced; set by AI/import — no current UI control)*
 
-Force a custom avatar for every visitor to the space.
+The avatar of every visitor without one of their own: a visitor with a saved avatar keeps it, for themselves and for the others.
 
 | key | type | effect |
 |---|---|---|
-| `customAvatar` | url | Custom avatar GLB for all visitors |
+| `customAvatar` | url | Avatar GLB for visitors without a saved avatar |
 | `customAvatarIdle` | url | Idle animation clip |
 | `customAvatarWalking` | url | Walk animation clip |
 | `customAvatarJumping` | url | Jump animation clip |
