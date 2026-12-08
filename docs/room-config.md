@@ -102,8 +102,7 @@ Colors are hex; textures/logos are image URLs (in a space workspace, an
 | `wallTexture` | url | — | Hub wall texture map |
 | `floorColor` | hex-color | theme | Stage/floor tint (also used by the copyright notice) |
 | `floorTexture` | url | — | Stage/floor texture map |
-| `glassColor` | hex-color | theme | Glass floors/ramps tint |
-| `glassTexture` | url | — | Glass floors/ramps texture |
+| `glassColor` | hex-color | theme | Glass floors/ramps tint; the ramps' material is shared with the gates' description frames, which take it too |
 | `ceilingColor` | hex-color | theme | Ceiling tint |
 | `ceilingTexture` | url | — | Ceiling texture |
 | `roomTitleColor` | hex-color | `#4d4d4d` | 3D room-title text color |
