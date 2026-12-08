@@ -22,6 +22,9 @@ bpy.ops.export_scene.gltf(filepath='urn.glb', export_format='GLB', export_apply=
 - The worker runs **Blender 5.1**. Its glTF exporter has no `export_colors` (older
   Blender) — passing it fails the export. Vertex colors are
   `export_vertex_color='MATERIAL' | 'ACTIVE' | 'NAME' | 'NONE'`.
+- The glTF exporter writes an Image Texture wired straight into Principled BSDF's Base Color; a Mix
+  (e.g. MULTIPLY with a tint color) between them is dropped, and every tinted copy exports as the plain
+  texture (baseColorFactor stays white).
 - `$ARRIVAL_OUT` holds the same directory as an absolute path, if you want it.
 
 ### Images are the one exception: give them a directory
