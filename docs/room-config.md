@@ -285,8 +285,8 @@ per-entity `data`, but are still read at the room level for legacy spaces.
 | key | type | default | effect |
 |---|---|---|---|
 | `splatBounds` | object | — | Room-level splat clip bounds `{min_x,min_z,max_x,max_z,…}` *(legacy — new spaces use per-entity `data.splatBounds`)* |
-| `splatBrightness` | number | `1.1` | Main-asset splat brightness |
-| `splatContrast` | number | `1.0` | Main-asset splat contrast |
+| `splatBrightness` | number | `1.1` | Main-asset splat brightness *(legacy — copied once into the main asset entity's `data`; that value wins on load)* |
+| `splatContrast` | number | `1.0` | Main-asset splat contrast *(legacy — same as `splatBrightness`)* |
 | `splatDisableToneMapping` | bool | `false` | Disable tone-mapping on splats |
 | `splatShadows` | bool | `false` | Splats cast shadows |
 | `noAssetShadows` | bool | `false` | Main asset casts no shadows |

@@ -668,6 +668,9 @@ Create a `pc.StandardMaterial`.
   (`pc.BLEND_NORMAL` | `pc.BLEND_ADDITIVE` | `pc.BLEND_PREMULTIPLIED`, default `pc.BLEND_NONE`) and
   `opacity`; `createMaterial`'s `transparent` option does exactly that. Overlapping glass or backdrops
   also need `mat.depthWrite = false`.
+- The space's splat is drawn after the `World` layer's transparent meshes and blends over them, so a
+  transparent marker there is hidden inside a splat. The `AfterSplat` layer is drawn after the splat:
+  `render.layers = [pc.app.scene.layers.getLayerByName("AfterSplat").id]`.
 - A StandardMaterial reads vertex normals whenever the space has a skybox, `useLighting: false`
   included. On WebGPU a mesh without normals turns the whole frame black: build them with
   `mesh.setNormals(pc.calculateNormals(positions, indices))` (lines: any constant normal).
@@ -2855,6 +2858,9 @@ The engine is PlayCanvas v2. The v1 API is gone: no `model` component (use `rend
   its shape also stays in the parent's compound.
 - Collision shapes ignore entity scale, their own and their parents': size them in world units
   (`halfExtents`, `radius`, `height`).
+- A static body takes its entity's pose when it is enabled and keeps it: after moving or reparenting
+  an entity that already has one, call `rb.teleport(e.getPosition(), e.getRotation())`. Moving the
+  vibe's entity in the editor re-syncs the static bodies under it.
 - Collision filtering: `rigidbody.group` and `rigidbody.mask` (bit masks); two bodies collide when each
   one's group is in the other's mask. Defaults by type: static `pc.BODYGROUP_STATIC` (2) /
   `pc.BODYMASK_NOT_STATIC`, dynamic `pc.BODYGROUP_DYNAMIC` (1) / `pc.BODYMASK_ALL`, kinematic
