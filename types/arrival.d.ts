@@ -2863,7 +2863,16 @@ declare namespace ArrivalSpace {
         enter(options?: Record<string, any>): Promise<boolean>;
         exit(): Promise<boolean>;
         onStateChange(callback: (state: any) => void): () => void;
+        /** The VR laser's look; returns the release. A later call's keys win. VERSION >= 1.46.0 */
+        setLaser(options: { color?: XrColor; cursorColor?: XrColor; width?: number; visible?: boolean }): () => void;
+        /** The tracked hands' look, or a GLB in their place (bones named and turned like the WebXR joints); returns the release. VERSION >= 1.46.0 */
+        setHands(options: { color?: XrColor; opacity?: number; model?: string | { left?: string; right?: string }; visible?: boolean }): () => void;
+        /** The controller models, or a GLB at the grip in their place; returns the release. VERSION >= 1.46.0 */
+        setControllers(options: { model?: string | { left?: string; right?: string }; visible?: boolean }): () => void;
     };
+
+    /** '#rrggbb', { r, g, b } (0..1) or a pc.Color */
+    type XrColor = string | { r: number; g: number; b: number } | pc.Color;
 
     // ═══════════════════════════════════════════════════════════════════════════
     // DIAGNOSTICS

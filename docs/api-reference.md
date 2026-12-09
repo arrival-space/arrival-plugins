@@ -1053,9 +1053,11 @@ this._releaseTurn?.();
 
 #### `ArrivalSpace.hideXrControllers()`
 
-In VR, hides the controller models the platform draws at the player's hands, e.g. while the vibe
-shows its own hands or tools, or a seated pose puts them in view. The rays, buttons and tracking
-keep working. Several vibes can hold it at once. Requires `ArrivalSpace.VERSION >= 1.29.0`.
+In VR, hides the controller models the platform draws at the player's hands, and the tracked
+hands, e.g. while the vibe shows its own hands or tools, or a seated pose puts them in view. The
+rays, buttons and tracking keep working. Several vibes can hold it at once. Requires
+`ArrivalSpace.VERSION >= 1.29.0`. To change what is drawn instead: `ArrivalSpace.xr.setControllers`,
+`setHands`, `setLaser` (1.46.0).
 
 **Returns:** `() => void` - shows the controllers again (safe to call twice). Call it in `destroy()`.
 
@@ -2660,7 +2662,8 @@ See `docs/multiplayer.md` for `attribute()` and `ArrivalSpace.net`.
 
 ### XR / Passthrough (`ArrivalSpace.xr`)
 
-Control WebXR sessions (VR and AR passthrough) from plugins.
+Control WebXR sessions (VR and AR passthrough) from plugins, and what VR draws at the player's
+hands.
 
 #### `ArrivalSpace.xr.getState()`
 
@@ -2753,6 +2756,76 @@ unsub();
 ```
 
 The callback receives the same state object as `getState()`. Returns an unsubscribe function.
+
+#### What VR draws: `setLaser`, `setHands`, `setControllers`
+
+Three setters change the laser, the tracked hands and the controller models. Each returns
+`() => void`, which goes back to the look before (safe to call twice; call it in `destroy()`).
+Several vibes can hold a look at once: a later call's keys win over an earlier one's, a key nobody
+sets keeps the platform's look. Colours are `'#rrggbb'`, `{ r, g, b }` (0..1) or a `pc.Color`.
+Pointing, clicking, pinching, buttons and tracking work the same whatever is drawn. Requires
+`ArrivalSpace.VERSION >= 1.46.0`.
+
+#### `ArrivalSpace.xr.setLaser(options)`
+
+The ray from the pointing controller or hand, and its dot where it meets something.
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `color` | colour | white | The beam |
+| `cursorColor` | colour | the beam's | The dot |
+| `width` | `number` | `0.006` | The beam's width at the controller in m; it narrows along the beam |
+| `visible` | `boolean` | `true` | `false`: no beam or dot |
+
+```javascript
+this._laser = ArrivalSpace.xr.setLaser({ color: "#ff3355", width: 0.01 });
+// in destroy(): this._laser?.();
+```
+
+#### `ArrivalSpace.xr.setHands(options)`
+
+The tracked hands (hand tracking, no controllers held). The platform draws a translucent
+light-grey hand, solid at its outline and fading out at the wrist, posed from the WebXR hand
+joints. Hands are hidden while tracking is lost and while `hideXrControllers()` is held.
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `color` | colour | light grey | The platform's hand |
+| `opacity` | `number` | `1` | 0..1, times the hand's own (see-through inside, solid at the outline) |
+| `model` | `string` \| `{ left, right }` | – | GLB url for both hands, or one per hand, in place of the platform's |
+| `visible` | `boolean` | `true` | `false`: no hands drawn |
+
+A `model` is a skinned GLB, real size in m, with bones named like the WebXR joints (`wrist`;
+`thumb-metacarpal`, `thumb-phalanx-proximal`, `thumb-phalanx-distal`, `thumb-tip`;
+`index-finger-metacarpal`, `-phalanx-proximal`, `-phalanx-intermediate`, `-phalanx-distal`, `-tip`,
+the same for `middle`, `ring`, `pinky`) and turned like them (-Z along the bone toward the
+fingertip, as in the WebXR input profiles' `generic-hand` model). Each bone takes its joint's pose
+every frame, a joint without a bone is left out, and the model draws with its own materials. The
+joints themselves: `pc.app.xr.input.inputSources[i].hand.getJointById("index-finger-tip")`
+(`getPosition()`, `getRotation()`, `radius`).
+
+```javascript
+this._hands = ArrivalSpace.xr.setHands({ color: "#66ccff", opacity: 0.6 });
+```
+
+#### `ArrivalSpace.xr.setControllers(options)`
+
+The controller models drawn at the player's hands; by default the headset's own (Quest 3 / 3S,
+Quest Pro, Quest 2).
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `model` | `string` \| `{ left, right }` | – | GLB url for both controllers, or one per hand, in place of the controller |
+| `visible` | `boolean` | `true` | `false`: no controller models (as `hideXrControllers()`, which also hides the hands) |
+
+A `model`'s origin and axes are the controller's grip (the WebXR grip space: in the palm, -Z
+pointing out of the fist), real size in m. The grip pose itself:
+`pc.app.xr.input.inputSources[i].getPosition()` / `getRotation()`.
+
+```javascript
+// a sword in the right hand, the left controller stays
+this._sword = ArrivalSpace.xr.setControllers({ model: { right: swordUrl } });
+```
 
 ---
 
