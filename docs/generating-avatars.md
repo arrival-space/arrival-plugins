@@ -140,6 +140,12 @@ any other, so it is a `files` input for `generate_model` — the actual file, wi
 and proportions it already has. `inspect_model({ url })` reads what is in it without a Blender
 job; a splat avatar or a VRM import is built differently from a modular one.
 
+A splat avatar (`/splat_avatar_` in the url) is a Gaussian splat skinned to the bones of its
+GLB, the standard rig; the GLB's own meshes (`Wolf3D_*`) are never shown. Meshes added to that
+GLB (a hat parented to `Head`) show with the splat when it is saved with
+`save_avatar({ …, splat: <the splat avatar's url> })`; saved without `splat`, the GLB is the
+bare rig mesh.
+
 ## Seeing the result
 
 - `save_avatar` returns a `Preview:` url. That image comes from the avatar service: headless
