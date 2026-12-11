@@ -10,6 +10,7 @@
 //   arrival push                  apply the current workspace to the live space
 //   arrival render [spaceId]      a picture of the space as it is now + its console
 //   arrival optimize|collision|video-to-splat|intro-video   the editor's processing jobs
+//   arrival job <jobId> [--wait]  a job's status and result
 //   arrival duplicate | editors   copy a space; who may edit or view it
 //   arrival chat list|read|post   your chats on chat.arrival.space
 //
@@ -72,7 +73,7 @@ Good to know:
   Big splat/model/image: \`arrival upload <file>\` prints a CDN URL for an entity's glbUrl.
   See it: \`arrival render\` loads the space in a headless browser — picture, load time, console.
   The editor's jobs: \`arrival optimize <entityId>\` (streaming LOD), \`arrival collision <entityId>\`,
-  \`arrival video-to-splat <video|photos…>\`, \`arrival intro-video\`. Copy and share: \`arrival duplicate\`,
+  \`arrival video-to-splat <video|photos…>\`, \`arrival intro-video\`, then \`arrival job <id> --wait\`. Copy and share: \`arrival duplicate\`,
   \`arrival editors --add <user> [--role viewer]\`. Inside a workspace these take its space by default.
   Chat as you: \`arrival chat list\`, \`arrival chat read <chatId>\`, \`arrival chat post <chatId|userId> "text"\`.
 
@@ -389,8 +390,8 @@ program.command("optimize")
         try {
             const id = spaceOf(opts.space);
             const d = await api.optimizeSplat(cfg, id, entityId, { levels: opts.levels, chunkCount: opts.chunkCount, chunkExtent: opts.chunkExtent, engine: opts.engine });
-            console.log(`✓ Optimize for Streaming queued for ${entityId} (job ${d.job_seq})`);
-            console.log("  when it is done the entity's glbUrl is the tree's lod-meta.json — `arrival pull` shows it");
+            console.log(`✓ Optimize for Streaming queued for ${entityId} (job ${d.job_id})`);
+            console.log(`  when it is done the entity's glbUrl is the tree's lod-meta.json; \`arrival job ${d.job_id} --wait\` follows it`);
         } catch (e) { fail(e); }
     });
 
@@ -440,6 +441,7 @@ program.command("video-to-splat")
             }
             const d = await api.videoToSplat(cfg, id, { urls, preset: opts.preset, name: opts.name });
             console.log(`✓ Video to Splat started (job ${d.job_id}) — entity ${d.entity_id}; its glbUrl is filled when the splat is trained (tens of minutes)`);
+            console.log(`  \`arrival job ${d.job_id} --wait\` follows it`);
         } catch (e) { fail(e); }
     });
 
@@ -450,7 +452,36 @@ program.command("intro-video")
         const cfg = config.load();
         try {
             const d = await api.renderIntroVideo(cfg, spaceOf(spaceId));
-            console.log(`✓ Intro video queued (job ${d.job_seq}); it replaces the space's previous one in a few minutes`);
+            console.log(`✓ Intro video queued (job ${d.job_id}); it replaces the space's previous one in a few minutes`);
+            console.log(`  \`arrival job ${d.job_id} --wait\` follows it`);
+        } catch (e) { fail(e); }
+    });
+
+program.command("job")
+    .description("Status of a job that render, collision, optimize, video-to-splat or intro-video started")
+    .argument("<jobId>", "the job id they printed")
+    .option("--wait", "follow it until it is done, printing the worker's progress")
+    .option("--json", "print the job as JSON")
+    .action(async (jobId, opts) => {
+        const cfg = config.load();
+        try {
+            let job = await api.getJob(cfg, jobId);
+            let last = "";
+            const done = () => job.job_status === "completed" || job.job_status === "failed";
+            while (opts.wait && !done()) {
+                const line = `${job.job_status}${job.progress != null ? ` ${job.progress}%` : ""} — ${job.message || ""}`;
+                if (line !== last && !opts.json) console.log(line);
+                last = line;
+                await new Promise((r) => setTimeout(r, 5000));
+                job = await api.getJob(cfg, jobId);
+            }
+            if (opts.json) console.log(JSON.stringify(job, null, 2));
+            else {
+                console.log(`${job.job_status === "completed" ? "✓" : job.job_status === "failed" ? "✗" : "…"} ${job.job_status}${job.progress != null ? ` ${job.progress}%` : ""} — ${job.message || ""}`);
+                for (const [k, v] of Object.entries(job.result || {})) console.log(`  ${k}: ${typeof v === "object" ? JSON.stringify(v) : v}`);
+                if (job.error) console.log(`  error: ${job.error}`);
+            }
+            if (job.job_status === "failed") process.exitCode = 1;
         } catch (e) { fail(e); }
     });
 

@@ -35,6 +35,7 @@ arrival optimize <entityId> [--levels 4]     # Optimize for Streaming: a splat's
 arrival collision <entityId> [--detail 3]    # Generate Collision: walkable mesh for a splat, sets collisionUrl
 arrival video-to-splat clip.mov [--preset high]   # train a splat from a video or photos (local files are uploaded)
 arrival intro-video                          # the 20 s video the space's tile plays in explore
+arrival job <jobId> [--wait]                 # a job's status and result; --wait follows the worker's progress
 arrival render --set-screenshot --no-ui      # make a fresh picture the space's screenshot
 ```
 

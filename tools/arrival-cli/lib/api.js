@@ -165,6 +165,9 @@ async function waitForJob(cfg, jobId, { pollMs = 2000, timeoutMs } = {}) {
     throw new Error(`Job ${jobId} has not finished yet (GET /api/v1/jobs/${jobId} reports it for an hour)`);
 }
 
+// GET /api/v1/jobs/:jobId -> { job_id, job_status, progress, message, result, error, ... }
+const getJob = (cfg, jobId) => callJSON(cfg, "GET", `/jobs/${encodeURIComponent(jobId)}`);
+
 // A JSON request whose answer is { status: "ok", data } -> data; anything else throws the server's message.
 async function callJSON(cfg, method, apiPath, body) {
     const { res, json } = await request(cfg, method, "/api/v1" + apiPath, body === undefined ? {} : {
@@ -310,6 +313,6 @@ async function postChat(cfg, to, text) {
 
 module.exports = {
     listChats, readChat, postChat, fetchGuide, listSpaces, createSpace, pull, apply, applyChangeset, uploadFile, createSplatAvatar,
-    listAvatars, createGlbAvatar, cleanUrl, avatarThumbnail, waitForJob, renderSpace, optimizeSplat, generateCollision, videoToSplat,
+    listAvatars, createGlbAvatar, cleanUrl, avatarThumbnail, waitForJob, getJob, renderSpace, optimizeSplat, generateCollision, videoToSplat,
     renderIntroVideo, duplicateSpace, listEditors, setEditor, removeEditor, searchUsers,
 };
