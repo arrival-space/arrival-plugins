@@ -186,8 +186,20 @@ interface AttributeOptions {
     editor?: string;
     /** Optional file picker accept map for asset-backed string fields */
     acceptedFiles?: Record<string, string[]>;
+    /** Render as a growable list (only needed when the default isn't already an array) */
+    array?: boolean;
+    /** Row editor for a list that starts empty */
+    itemType?: 'vec3' | 'color' | 'number' | 'boolean' | 'asset' | 'entity' | 'string';
+    /** Maximum number of rows in a list */
+    maxItems?: number;
     /** Optional editor placeholder */
     placeholder?: string;
+    /** Text area instead of a single-line text field */
+    multiline?: boolean;
+    /** Another parameter's name ('!name' for its opposite): the field is greyed out while it is off */
+    enabledBy?: string;
+    /** Another parameter's name ('!name' for its opposite): the field is hidden while it is off */
+    visibleBy?: string;
     /** Enable network synchronization with automatic late-joiner sync (default: false) */
     sync?: boolean;
     /** Who can modify synced values: 'any' | 'owner' | 'self' (default: 'any') */
@@ -733,8 +745,8 @@ declare namespace ArrivalSpace {
         transparent?: boolean;
         /** Background color when not transparent (default: '#222222') */
         backgroundColor?: string;
-        /** Link click handler */
-        onAnchorClick?: (anchor: HTMLAnchorElement) => void;
+        /** Called when an anchor in the panel's HTML is clicked, with its href */
+        onClick?: (href: string) => void;
     }
 
     interface DisposeEntityOptions {
@@ -1629,6 +1641,26 @@ declare namespace ArrivalSpace {
          * Delete own entry for a key.
          */
         delete(key: string, options?: PluginStoreDeleteOptions): Promise<boolean>;
+
+        /**
+         * Add to a counter, atomically: concurrent increments all count. A new counter starts at 0. `shared`: one
+         * counter for the whole space instead of the visitor's own. With `min` / `max` a step past them is not taken
+         * (applied false). Resolves the counter's value after it. VERSION >= 1.45.0
+         * @example
+         * // a rock 10 hits can deplete: every hit counts once, whoever hits it
+         * const r = await ArrivalSpace.pluginStore.increment("rock-7", 1, { shared: true, max: 10 });
+         * if (r && r.applied) giveOre();
+         */
+        increment(key: string, by?: number, options?: { shared?: boolean; min?: number; max?: number; spaceId?: string }): Promise<{ applied: boolean; value: number } | false>;
+
+        /**
+         * Claim a key until it expires (default 60 s, at most 3600): one owner at a time, e.g. a seat or a game slot.
+         * The owner's claim again renews it. `owner` is the user id holding it, `expiresAt` in ms. VERSION >= 1.45.0
+         */
+        claim(key: string, options?: { seconds?: number; spaceId?: string }): Promise<{ mine: boolean; owner: string; expiresAt: number } | false>;
+
+        /** Free the visitor's own claim on a key. VERSION >= 1.45.0 */
+        release(key: string, options?: { spaceId?: string }): Promise<boolean>;
     }
 
     /**
@@ -1886,6 +1918,11 @@ declare namespace ArrivalSpace {
         socketId: string | null;
         /** The space the sender's client is in, on messages sent with net.sendToSpace (set by the server; anyone in that space can send) */
         fromSpaceId?: string;
+        /**
+         * On a received message: true when the realtime server, not the message, names the sender (its connection
+         * was vouched for with the user's login), so userID / isOwner can't be forged. VERSION >= 1.45.0
+         */
+        verified?: boolean;
     }
 
     /** Send options for net.send() */
@@ -1918,8 +1955,8 @@ declare namespace ArrivalSpace {
         function send(type: string, data?: object, options?: SendOptions): void;
 
         /**
-         * Send a message to a specific player (direct/private message).
-         * 
+         * Send a message to a specific player (direct/private message): every connection of that user in this space.
+         *
          * @param targetUserId - The target player's user ID
          * @param type - Message type/channel
          * @param data - Message payload (must be JSON-serializable)
@@ -1933,6 +1970,19 @@ declare namespace ArrivalSpace {
          * ArrivalSpace.net.sendTo(player.userID, 'Game:invite', { gameId: '123' });
          */
         function sendTo(targetUserId: string, type: string, data?: object): void;
+
+        /** The visitor's own microphone in voice chat is on (as the mic button shows it). VERSION >= 1.45.0 */
+        const micOn: boolean;
+
+        /**
+         * The mic button's press: turns the visitor's microphone on or off. On only from the visitor's own click or
+         * key press (call it in a click handler). `false` when this Space has no voice chat for the visitor (voice
+         * off, incognito) or when switching on without a click or key press. VERSION >= 1.45.0
+         */
+        function toggleMic(): boolean;
+
+        /** cb(on) whenever the visitor's microphone goes on or off. Returns a function that stops it. VERSION >= 1.45.0 */
+        function onMicChanged(cb: (on: boolean) => void): () => void;
 
         /**
          * Send a message to the players in another space of the same creator as this space ('*': all of them);
@@ -2617,6 +2667,26 @@ declare namespace ArrivalSpace {
     ): Promise<{ ok: boolean; error?: string }>;
 
     /**
+     * Save a GLB avatar the vibe made (a combined outfit, a generated character) to the visitor's own
+     * avatars, where they can wear it in any space: kept on its own skeleton, or none. The visitor is
+     * asked first. Signed-in visitors only. `error`: "not signed in", "not a GLB", "declined", or the
+     * upload's. Requires `ArrivalSpace.VERSION >= 1.45.0`.
+     */
+    /**
+     * Another space's card, as a gate to it shows it: title, owner, visits and screenshot (null until it has one).
+     * `space`: its id, link or a user's unique name. Null when there is no such space. VERSION >= 1.45.0
+     */
+    function getSpaceInfo(space: string): Promise<{
+        spaceId: string; title: string; description: string; ownerId: string; ownerName: string;
+        visits: number; screenshotUrl: string | null;
+    } | null>;
+
+    function saveAvatar(
+        glb: ArrayBuffer | Uint8Array | Blob,
+        options?: { name?: string },
+    ): Promise<{ ok: boolean; avatarURL?: string; error?: string }>;
+
+    /**
      * Show the local player as the avatar file at `url` to everyone in the space (later joiners
      * too) until `resetAvatar()`, a space switch or a change of the saved avatar. Not saved to the
      * profile. A whole avatar: a .glb with the platform's humanoid rig (Mixamo names are mapped)
@@ -2642,7 +2712,7 @@ declare namespace ArrivalSpace {
      * Show or hide the app's built-in UI ("UI Game Overlay" — HUD, overlays, name tags) for
      * immersive viewports.
      */
-    function setAppUIVisible(visible: boolean, keepMobileControls?: boolean): void;
+    function setAppUIVisible(visible: boolean, keepMobileControls?: boolean, options?: { restoreButton?: boolean }): void;
 
     // ═══════════════════════════════════════════════════════════════════════════
     // LIGHTING — splat lighting and probes
@@ -2793,7 +2863,16 @@ declare namespace ArrivalSpace {
         enter(options?: Record<string, any>): Promise<boolean>;
         exit(): Promise<boolean>;
         onStateChange(callback: (state: any) => void): () => void;
+        /** The VR laser's look; returns the release. A later call's keys win. VERSION >= 1.46.0 */
+        setLaser(options: { color?: XrColor; cursorColor?: XrColor; width?: number; visible?: boolean }): () => void;
+        /** The tracked hands' look, or a GLB in their place (bones named and turned like the WebXR joints); returns the release. VERSION >= 1.46.0 */
+        setHands(options: { color?: XrColor; opacity?: number; model?: string | { left?: string; right?: string }; visible?: boolean }): () => void;
+        /** The controller models, or a GLB at the grip in their place; returns the release. VERSION >= 1.46.0 */
+        setControllers(options: { model?: string | { left?: string; right?: string }; visible?: boolean }): () => void;
     };
+
+    /** '#rrggbb', { r, g, b } (0..1) or a pc.Color */
+    type XrColor = string | { r: number; g: number; b: number } | pc.Color;
 
     // ═══════════════════════════════════════════════════════════════════════════
     // DIAGNOSTICS

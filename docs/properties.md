@@ -99,6 +99,7 @@ static properties = {
         title: 'Speed',           // Display name in UI
         min: 0,                   // Minimum allowed value
         max: 100,                 // Maximum allowed value
+        step: 0.5,                // Increment while dragging (default: 0.01)
     }
 };
 ```
@@ -125,6 +126,15 @@ static properties = {
             { label: 'Point', value: 'point' },
         ],
     }
+};
+```
+
+`multiline: true` shows a text area instead of a single line (a value that already
+holds a line break gets one too):
+
+```javascript
+static properties = {
+    message: { title: 'Message', multiline: true },
 };
 ```
 
@@ -240,51 +250,85 @@ playCutscene() {
 An array-valued property renders as a **growable list**: a `+` button adds a
 row and each row has a trash button.
 
-A plain array default is enough — no schema entry needed:
+Each row is edited with the same editor the single value would get. A plain
+array default is enough — no schema entry needed:
 
 ```javascript
 export class MyPlugin extends ArrivalScript {
 
-    tags = ["red", "blue"];   // → growable list of text rows
+    tags = ["red", "blue"];               // → list of text rows
+    waypoints = [{ x: 0, y: 1, z: 0 }];   // → list of vec3 rows
 }
 ```
 
-Rows are edited as **entity pickers** when the property declares
-`editor: 'entity'`, and as **text fields** otherwise. `filterTypes` applies per
-row, exactly as it does for a single entity property.
+The row editor is picked from `editor`, then `itemType`, then the type of the
+first value found (current value, else the default). Supported row editors:
+vec3, color (`#rrggbb` strings and `{ r, g, b }` objects), number, boolean,
+entity picker (`editor: 'entity'`), asset upload (`editor: 'asset'`), text.
 
 ```javascript
 export class MyPlugin extends ArrivalScript {
 
     groupEntities = [];
-    tags = [];
+    textures = [];
+    waypoints = [{ x: 0, y: 1, z: 0 }];
 
     static properties = {
         groupEntities: { title: "Entities", editor: "entity", array: true,
                          filterTypes: ["glb", "splat"] },
-        tags:          { title: "Tags", array: true },
+        textures:      { title: "Textures", editor: "asset", array: true,
+                         accept: ['.png', '.jpg'] },
+        waypoints:     { title: "Waypoints", min: -50, max: 50, step: 0.1 },
     };
 }
 ```
 
-`array: true` forces list rendering. It is only needed when the default is
-**not** already an array (e.g. the property starts as `null`) — the list UI is
-inferred from an array default on its own.
+Schema options for lists:
 
-Keep list items **strings** (text, or entity ids) for now. Other item types —
-vec3, color, number, boolean — are stored fine but edit as text rows, so an
-object item shows as `[object Object]` and typing in the row replaces it with a
-string.
+- `array: true` — force list rendering. Only needed when the default is **not**
+  already an array (e.g. the property starts as `null`).
+- `itemType` — row editor when the list starts **empty**, so there is nothing to
+  infer from: `'vec3' | 'color' | 'number' | 'boolean' | 'asset' | 'entity'`.
+  Without it an empty list falls back to text rows.
+- `maxItems` — disables `+` once the list reaches this length.
+- `min` / `max` / `step`, `filterTypes`, `accept` apply per row, exactly as they
+  do for the single-valued version of that editor.
+
+```javascript
+export class MyPlugin extends ArrivalScript {
+
+    spawnPoints = [];   // empty → say what a row is
+
+    static properties = {
+        spawnPoints: { title: 'Spawn Points', itemType: 'vec3', maxItems: 8 },
+    };
+}
+```
 
 Rows are written back as a new array, so read the property normally:
 
 ```javascript
 onPropertyChanged(name) {
-    if (name === 'tags') this._rebuildTags(this.tags);
+    if (name === 'waypoints') this._rebuildPath(this.waypoints);
 }
 ```
 
 See `examples/visibility-groups.mjs`.
+
+## Conditional Fields
+
+`enabledBy` greys a field out while another parameter is off; `visibleBy` hides it.
+Both name a parameter of the same plugin, `!name` for its opposite. "On" means truthy
+(a `true` boolean, a non-empty string, a number other than 0).
+
+```javascript
+static properties = {
+    showPath:  { title: 'Show path' },
+    waypoints: { title: 'Waypoints', itemType: 'vec3', visibleBy: 'showPath' },
+    paused:    { title: 'Paused' },
+    speed:     { title: 'Speed', min: 0, max: 10, enabledBy: '!paused' },
+};
+```
 
 ## Grouping
 
@@ -296,6 +340,17 @@ static properties = {
     wheelRadius:  { title: 'Radius', min: 0.05, max: 1, group: 'Wheels' },
     wheelScale:   { title: 'Scale',  min: 0.1, max: 5, group: 'Wheels' },
 };
+```
+
+## attribute()
+
+`attribute(defaultValue, options)` takes every key of this page (`title`, `min`,
+`max`, `step`, `options`, `editor`, `itemType`, `maxItems`, `multiline`,
+`enabledBy`, `visibleBy`, `group`, ...) next to its sync settings (`sync`,
+`authority`, `throttle`, `onChange`):
+
+```javascript
+speed = attribute(2, { title: 'Speed', min: 0, max: 10, enabledBy: '!paused', sync: true });
 ```
 
 ## Reserved Names

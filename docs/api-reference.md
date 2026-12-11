@@ -20,7 +20,11 @@ export class MyPlugin extends ArrivalScript {
 | `this.localPosition` | `pc.Vec3` | Local position (get/set) |
 | `this.rotation` | `pc.Vec3` | Euler rotation in degrees (get/set) |
 
-Avoid reserved plugin property names such as `enabled`, `app`, and `entity`.
+Avoid reserved plugin property names such as `enabled`, `app`, and `entity`. The underscore names
+are taken too: a plugin is a `pc.Script`, whose own instance fields are `_enabled`, `_enabledOld`,
+`_initialized`, `_postInitialized`, `__destroyed`, `__scriptType`, `__executionOrder`, `_callbacks` and
+`_callbackActive` (the `enabled` getter reads `_enabled`, so `this._enabled = false` switches the script
+off), plus ArrivalScript's `_arrivalCameraHooks`, `_arrivalDebug`, `_isKeyboardLocked` and `_letGo`.
 
 > **Which receiver?** `this.*` is *your vibe* — entity, params, 2D UI, input
 > locks, logging, auto-cleaned listeners. Everything about *the world* is
@@ -196,7 +200,7 @@ Both halves by default; ask for one alone (`ArrivalSpace.VERSION >= 1.31.0`):
 | Option | Default | Locks |
 |--------|---------|-------|
 | `pointerLock` | `true` | The platform's camera doesn't look or orbit with the mouse, and its right click doesn't lock the mouse — for a view the vibe drives itself (a cockpit, a puzzle) |
-| `sceneTouch` | `true` | Clicks and hovers don't reach the scene (NPCs, click-to-walk, `onEntityClick`) |
+| `sceneTouch` | `true` | Clicks and hovers don't reach the scene (NPCs, click-to-walk, `onEntityClick`, the editor's click-to-select and its gizmo handles) |
 
 ```javascript
 // Seated in a cockpit: the camera is ours, the cockpit's switches still clickable
@@ -210,6 +214,9 @@ Temporarily lock/unlock movement keys while typing in UI fields. When locking, a
 #### `isMobile`
 
 `boolean` — `true` if running on a touch/mobile device.
+
+The app the space runs in is `window.arrivalApp`: `'quest'`, `'windows'` or `'mac'` in arrival.space's
+own apps, `undefined` in a browser.
 
 #### `getLeftStick()`
 
@@ -313,6 +320,10 @@ export class MyPlugin extends ArrivalScript {
     }
 }
 ```
+
+Leaving the space (a switch to another space in the same tab) destroys every vibe's entity, so
+`destroy()` runs then too; `pc.app` fires `space:unload` just before. Entities a vibe put on
+`pc.app.root` instead of under `this.entity` are not destroyed with it.
 
 #### `onInstall(ctx)` — first-install setup
 
@@ -442,6 +453,11 @@ ArrivalSpace.fire("scavenger:item:ready", this);
 
 Listen for an event.
 
+**Returns:** `pc.EventHandle` — an object, not a function: remove the listener with `handle.off()`.
+The bus is a `pc.EventHandler`. `ArrivalSpace.net.on` / `onPlayerJoin` / `onPlayerLeave`, `onEntityClick`,
+`onEntityHover`, `onSpaceLoaded` and `onStandingObjectChanged` return a plain unsubscribe function
+instead (`unsub()`).
+
 ```javascript
 ArrivalSpace.on("scavenger:item:ready", (item) => {
     console.log("New item:", item.label);
@@ -454,7 +470,8 @@ Remove an event listener. Pass the same function reference used in `on()`.
 
 #### `ArrivalSpace.once(event, callback)`
 
-Listen for an event once. The listener is automatically removed after the first call.
+Listen for an event once. The listener is automatically removed after the first call. Returns a
+`pc.EventHandle` like `on()`.
 
 **Pattern — Controller + Items:**
 
@@ -502,6 +519,16 @@ Load a GLB/GLTF 3D model.
 
 **Returns:** `Promise<{ entity: pc.Entity, asset: pc.Asset }>`
 
+- `entity` is a container; the model (`asset.resource.instantiateRenderEntity()`) is its child.
+- No `anim` component is added and nothing plays: the GLB's animations are `asset.resource.animations`
+  (an array of `pc.Asset` of type `animation`, each `resource` a `pc.AnimTrack`).
+- The engine caches a loaded file per URL: every `loadGLB` of the same URL shares one container
+  resource (meshes, materials, textures). `asset.unload()` destroys that resource, also under every other
+  model of that URL. A plugin's assets are freed with the space.
+- A skinned mesh's `render.rootBone` is the model's root entity. `entity.clone()` remaps `rootBone` only
+  when that entity is inside the cloned subtree; cloning a part of the model leaves it unset and the
+  skin is not deformed.
+
 #### `ArrivalSpace.loadSplat(url, options?)`
 
 Load a Gaussian Splat. Supports `.ply`, `.sog`, and `.spz` (decompressed on-the-fly).
@@ -526,9 +553,18 @@ const { entity } = await ArrivalSpace.loadSplat('https://example.com/scene.ply',
 
 **Important:** Always parent loaded assets to `this.entity` (not `this.app.root`). Children of `this.entity` are automatically destroyed when the plugin is removed. Entities on the scene root will persist as orphans.
 
+The gsplat component is on a child of `entity` (`entity.children[0].gsplat`). In engine 2.22 it is
+`unified` (the default): `gsplat.instance` is `null` (no per-splat mesh instance or material); its
+bounds are `gsplat.customAabb` (a `pc.BoundingBox`, the file's own bounds unless one was set). Per-splat
+shader code goes through `gsplat.setWorkBufferModifier({ glsl, wgsl })` with uniforms from
+`gsplat.setParameter(name, value)`: one modifier per component, a new call replaces the previous one,
+and there is no getter. `pc.app.scene.gsplat` holds the scene-wide splat settings; its `antiAlias`
+(the anti-aliasing compensation Mip-Splatting-trained scenes are made for) is off, applies to every
+splat in the space when set, and the platform has no setting for it.
+
 #### `ArrivalSpace.loadTexture(url, options?)`
 
-Load a texture/image.
+Load a texture/image. The image is decoded once into the texture: an animated GIF is a still image.
 
 **Returns:** `Promise<{ texture: pc.Texture, asset: pc.Asset }>`
 
@@ -632,11 +668,18 @@ Create a `pc.StandardMaterial`.
   (`pc.BLEND_NORMAL` | `pc.BLEND_ADDITIVE` | `pc.BLEND_PREMULTIPLIED`, default `pc.BLEND_NONE`) and
   `opacity`; `createMaterial`'s `transparent` option does exactly that. Overlapping glass or backdrops
   also need `mat.depthWrite = false`.
+- The space's splat is drawn after the `World` layer's transparent meshes and blends over them, so a
+  transparent marker there is hidden inside a splat. The `AfterSplat` layer is drawn after the splat:
+  `render.layers = [pc.app.scene.layers.getLayerByName("AfterSplat").id]`.
 - A StandardMaterial reads vertex normals whenever the space has a skybox, `useLighting: false`
   included. On WebGPU a mesh without normals turns the whole frame black: build them with
   `mesh.setNormals(pc.calculateNormals(positions, indices))` (lines: any constant normal).
 - A custom shader that fails to compile is logged as an error with the GL message (console and
   `getVibeLogs()`); meshes drawn with it are not rendered.
+- UV transform per map: `<map>Tiling`, `<map>Offset` (`pc.Vec2`) and `<map>Rotation` (degrees), e.g.
+  `diffuseMapTiling`, `normalMapRotation`.
+- `raycastScreen` / `raycastVisual` see through meshes drawn with a `pc.ShaderMaterial` whose fragment
+  code has no `DEPTH_PICK_PASS` branch (such a shader writes no pick depth).
 
 ---
 
@@ -698,6 +741,12 @@ entity and you catch interaction on any of its child meshes.
 > mesh, not your object — so it works in an empty test room and silently stops working once
 > there is anything in front. It also needs a collider on everything you want to hit, and
 > raycasting per frame is expensive.
+
+Raw DOM pointer events: while the space has a web plane (a gate showing a web page or HTML, a
+`createHTMLPanel`, any CSS3D plane), the canvas `#application-canvas` has `pointer-events: none`, and
+clicks on the 3D view land on the transparent `<div id="CSS3-stage">` behind it. A listener on the
+canvas then receives nothing and `e.target` is `#CSS3-stage`, not the canvas; listeners on `window` or
+`document` receive the events either way.
 
 #### `ArrivalSpace.onEntityClick(entity, handler)`
 
@@ -978,6 +1027,11 @@ Clicks and taps on the ground stop walking the player there; the camera still or
 movement keys still work. In VR it also stops the controller trigger / hand pinch from
 teleporting the player to the floor the ray points at. Several vibes can hold it at once.
 
+Click-to-walk goes to colliders tagged `walkable` (the room's own floor; a plugin's or model's
+collider is not walkable unless its entity has the tag), within 11 × `worldScale` / 0.7 of the space's
+origin (XZ: 15.7 m at `worldScale` 1). A room that hides its architecture has no such limit and, with no
+floor under the click, walks to a level plane at the last ground height.
+
 **Returns:** `() => void` - gives click-to-walk back (safe to call twice). Call it in `destroy()`.
 
 #### `ArrivalSpace.disableXrTurn()`
@@ -999,9 +1053,11 @@ this._releaseTurn?.();
 
 #### `ArrivalSpace.hideXrControllers()`
 
-In VR, hides the controller models the platform draws at the player's hands, e.g. while the vibe
-shows its own hands or tools, or a seated pose puts them in view. The rays, buttons and tracking
-keep working. Several vibes can hold it at once. Requires `ArrivalSpace.VERSION >= 1.29.0`.
+In VR, hides the controller models the platform draws at the player's hands, and the tracked
+hands, e.g. while the vibe shows its own hands or tools, or a seated pose puts them in view. The
+rays, buttons and tracking keep working. Several vibes can hold it at once. Requires
+`ArrivalSpace.VERSION >= 1.29.0`. To change what is drawn instead: `ArrivalSpace.xr.setControllers`,
+`setHands`, `setLaser` (1.46.0).
 
 **Returns:** `() => void` - shows the controllers again (safe to call twice). Call it in `destroy()`.
 
@@ -1042,6 +1098,10 @@ Get all 7 static gates in the current space.
 
 **Returns:** `Array<{ id, entity, index, gateLogic }>`
 
+The static gates are part of the hub (scene entity `Gates`) and are never destroyed: deleting their
+saved Gate rows does not remove them. No room key hides one of them alone; `hideArchitecture` hides all
+seven together with the walls, stage and ceiling.
+
 #### `ArrivalSpace.getStaticGate(index)`
 
 Get one static gate by index (`0-6`).
@@ -1063,6 +1123,16 @@ without a link.
 All three are saved and shown to everyone only when `canEditSpace()`; otherwise the change exists in
 this client until reload. Requires `ArrivalSpace.VERSION >= 1.35.0`.
 
+A placed gate is a `DynamicGate` entity (`getSpaceContent()`, `getEntity(id)`); its scene entity is a
+clone of the gate template, so its parts (`gate_modules`, `Frame`, `BackPlane`, `GateEditHint`, ...) have
+the same names in every gate. Data the gate API doesn't set (entity data, e.g. through the CLI):
+
+| Key | Value |
+|-----|-------|
+| `dynamicGate.scale` | `{ w, h }`, default `1`; the editor allows 0.1–10. The screen is `w` m wide and `2 × h` m tall and stands on the gate's origin (its centre about `h` m above it) |
+| `dynamicGate.frameSize` | Factor on the frame's thickness, default `1` |
+| `videoURL` | The screen: a URL, several separated by `;` or new lines (pages), or HTML code — text starting with `<` — shown live on the screen; with `<!-- render-mode: static -->` in it, it is rendered to an image instead |
+
 #### `ArrivalSpace.getCenterAsset()`
 
 Get the current room center asset entity/script.
@@ -1077,7 +1147,9 @@ Get the current room center asset entity/script.
 
 Get current room info.
 
-**Returns:** `{ roomId, roomName, roomData, owner }`
+**Returns:** `{ roomId, roomName, roomData, owner }` — `roomId` is the space id (`"42485456_1371"`),
+`roomName` the internal room key `"custom.travel.center.<roomId>"`, not the title; the title the space
+shows is `roomData.roomTitle`.
 
 #### `ArrivalSpace.isOwner()`
 
@@ -1119,7 +1191,8 @@ List entities in the scene.
 
 #### `ArrivalSpace.findEntity(name)`
 
-Find an entity by name.
+Find an entity by name: the first scene entity of that name (`pc.app.root.findByName`). A space
+entity's scene name is not its id or title (its scene entity by id is `getEntity(id)`).
 
 **Returns:** `pc.Entity | null`
 
@@ -1185,7 +1258,8 @@ Same path as the platform's own spawn/teleport — no physics sweep between the 
 
 **Returns:** `boolean` — `false` if there is no local player or the position isn't finite.
 
-Pass one of `azimuth` or `forward`; both set the first/third-person look direction. Without
+Pass one of `azimuth` or `forward`; both set the first/third-person look direction and turn the
+avatar's body with it (the body others see too). Without
 either, the player keeps their current heading, which is why a plugin that teleports someone
 to face a painting or down a corridor has to say so explicitly.
 
@@ -1247,8 +1321,10 @@ destroy() {
 `setEntityVisible(id, visible)` shows or hides a space entity in this client, for this visit: it is not
 saved and other visitors do not see it, so run it in each client (a trigger fires in every visitor's
 app). An entity hidden in the space (its eye in the Content panel, Enabled off in the PlayCanvas Editor)
-is not loaded until it is shown: a large model or splat appears once it has loaded. A hidden folder
-still hides what is in it.
+is not loaded until it is shown: a large model or splat appears once it has loaded. Until then its
+scene entity isn't placed either (the load sets its transform; before, `getPosition()` gives the
+origin); its saved transform is `data.position` / `rotation` / `scale` in `getSpaceContent()`. A
+hidden folder still hides what is in it.
 
 `onEntityTrigger(entity, { enter, leave })` calls `enter(other)` / `leave(other)` when an entity with a
 rigidbody enters or leaves a space entity's trigger: one with `data.collision` and no `data.rigidbody`
@@ -1645,6 +1721,12 @@ VRAM, splats) at the bottom left; a click on it changes its size.
 
 ### Character Animation
 
+The `anim` component of a model the platform loads — other players' avatars, placed animated models;
+not the local player's avatar — updates only every 8th frame while none of the mesh instances under the
+model's render root was visible that frame (the list of them is re-read every 120 frames). Geometry a
+plugin parents elsewhere, or shows while hiding the model's own meshes, does not count as visible.
+`?skipAnimCulling=true` in the page URL turns this off.
+
 #### `ArrivalSpace.setPlayerAnimation(state, url, options?)`
 
 Replace a character animation by loading a GLB and assigning it to an animation state. Pass `null` as the URL to reset to the default animation.
@@ -1726,7 +1808,7 @@ Create a controllable NPC with avatar, animation, and optional interaction helpe
 
 Supports:
 - spawn/transform options (`position`, `rotation`, `scale`, `parent`). `scale` is the NPC root's scale, default `1`. The avatar inside is already shown at the space's `worldScale` like the player's, so `1` is a normal-size human; don't multiply by `worldScale` again.
-- avatar setup (`avatarUrl`, `avatarConfig`, `avatarParts`, `avatarGender`) — `avatarConfig: { type: 'vrm', url }` takes an uploaded VRM avatar or any `.vrm` file URL (VRM 0 or 1); its humanoid rig comes from the file, and a raw `.vrm` idles and walks with the catalog's `idle` / `walking` clips until `animations` or `setAnimation` give it others
+- avatar setup (`avatarUrl`, `avatarConfig`, `avatarParts`, `avatarGender`) — `avatarConfig: { type: 'vrm', url }` takes an uploaded VRM avatar or any `.vrm` file URL (VRM 0 or 1); its humanoid rig comes from the file, and a raw `.vrm` idles and walks with the catalog's `idle` / `walking` clips until `animations` or `setAnimation` give it others. `avatarUrl` also takes a saved splat, mesh or VRM avatar's URL (`/splat_avatar_`, `/mesh_avatar_`, `/vrm_avatar_`, as `getUser().avatar` gives it, decoded)
 - movement tuning (`speed`, `turnSpeed`, `stopDistance`)
 - optional custom animation refs (`animations.idle`, `animations.walk`, `animations.jump`) — each accepts a catalog/GLB clip **or a raw Mixamo `.fbx` URL**, which the platform converts to a generic clip on the fly and retargets onto the avatar (VRM and modular/RPM); no pre-conversion needed
 - optional interaction callbacks (`onClick`, `onHoverEnter`, `onHoverLeave`)
@@ -1821,6 +1903,21 @@ const config = await ArrivalSpace.getAvatarConfig();
 //   gender: "male" }
 ```
 
+#### `ArrivalSpace.saveAvatar(glb, options?)`
+
+Save a GLB avatar the vibe made (a combined outfit, a generated character) to the visitor's own avatars,
+where they can wear it in any space. It is kept as given: on its own skeleton (the platform's humanoid rig
+animates; Mixamo names are mapped), or none. The visitor confirms in a dialog first. Signed-in visitors only.
+Requires `ArrivalSpace.VERSION >= 1.45.0`.
+
+| Param | Type | Description |
+|-------|------|-------------|
+| `glb` | `ArrayBuffer \| Uint8Array \| Blob` | The binary glTF |
+| `options.name` | `string` | Its name in the avatar list (default `"Avatar"`) |
+
+**Returns:** `Promise<{ ok: boolean, avatarURL?: string, error?: string }>` — `error`: `"not signed in"`,
+`"not a GLB"`, `"declined"` (the visitor said no), or the upload's.
+
 #### `ArrivalSpace.setAvatarParts(partsToSet, options?)`
 
 Change one or more avatar parts and re-render. Changes are **temporary** (visual only, not saved to the user's profile) and **local**: other players keep seeing the saved avatar. Set a part to `null` to remove it.
@@ -1880,13 +1977,15 @@ async destroy() {
 
 ### App UI
 
-#### `ArrivalSpace.setAppUIVisible(visible)`
+#### `ArrivalSpace.setAppUIVisible(visible, keepMobileControls?, options?)`
 
 Show or hide the app's built-in UI (HUD, overlays, name tags, etc.). Useful for immersive experiences that want a clean viewport. Same as pressing the H key.
 
 | Param | Type | Description |
 |-------|------|-------------|
 | `visible` | `boolean` | `true` to show, `false` to hide |
+| `keepMobileControls` | `boolean` | Keep the touch joysticks while hidden |
+| `options.restoreButton` | `boolean` | `false`: no "show the UI" tab while hidden, the vibe gives the way back (API 1.45.0) |
 
 ```javascript
 // Hide app UI for immersive mode
@@ -1909,6 +2008,22 @@ Two ways to change the space's look:
 - **Override it while the plugin runs** with `setPostEffects()` / `setSkyboxHidden()` — nothing is
   saved, the room's settings come back when the plugin restores them (do it in `destroy()`). For
   effects that come and go (a flash, a dream sequence, a volume you walk into).
+
+How the effects are drawn:
+
+- With `hdrEnabled` on (`framePosteffectParams`), the main camera (scene entity `Camera`) renders
+  through a `pc.CameraFrame` (the platform's subclass, `pc.app.customTravelCenter.cameraFrame`); with it
+  off there is none. The room's post effects are set up on the main camera only: a camera a plugin
+  creates renders without them.
+- The frame is created and destroyed with `hdrEnabled` and rebuilt when bloom is switched on or off.
+  Creating it removes every effect from the main camera's classic `camera.postEffects` queue
+  (`pc.PostEffect`); an effect added to that queue while the frame runs redirects the camera's render
+  target, so the frame's output goes off screen.
+- The frame's options come from `cameraFrame.rendering` only: scene colour / depth textures for a shader
+  are `rendering.sceneColorMap = true` / `rendering.sceneDepthMap = true`, then `cameraFrame.update()`
+  (bound as `uSceneColorMap` / `uSceneDepthMap`); the camera's `requestSceneColorMap()` does not reach it.
+  While a model with a transmissive (refracting) glTF material is loaded, the platform sets the main
+  camera's `renderSceneColorMap`, the classic request.
 
 #### `ArrivalSpace.setRoomSettings(changes)`
 
@@ -2004,6 +2119,15 @@ await ArrivalSpace.loadSpace("https://live.arrival.space/johndoe/gallery");
 
 **Returns:** `Promise<any>`
 
+#### `ArrivalSpace.getSpaceInfo(space)`
+
+Another space's card, as a gate to it shows it, e.g. for a custom portal. `space`: its id
+(`"45637586_1234"`, a home space is the bare user id), its link (the last path part of a space URL) or a
+user's unique name. API 1.45.0.
+
+**Returns:** `Promise<{ spaceId, title, description, ownerId, ownerName, visits, screenshotUrl } | null>` —
+null when there is no such space; `screenshotUrl` null until the space has a screenshot.
+
 #### `ArrivalSpace.loadUserSpace(userId)`
 
 Load a user's home space by user ID.
@@ -2048,7 +2172,8 @@ List spaces for current user or a target user.
 
 List currently loaded plugins in the room.
 
-**Returns:** `Array<{ id: string, url: string, entity: pc.Entity, name: string }>`
+**Returns:** `Array<{ id: string, url: string, entity: pc.Entity, name: string }>` — `name` is the entity's name in the
+Content panel (e.g. `"New Vibe 94085"`), its class's `scriptName` only when the entity has none; match a plugin by `url` or `id`.
 
 #### `ArrivalSpace.createPlugin(code, options?)`
 
@@ -2171,9 +2296,10 @@ Plugin file helpers use `plugins/<fileName>` under user storage.
 
 #### `ArrivalSpace.saveUserFile(fileName, data, mimeType?)`
 
-Save file content under current user's plugin folder.
-
-Default MIME type: `'application/json'`
+Save file content under current user's plugin folder. `data` is the file's content (string, Blob
+or ArrayBuffer); `fileName` its name. Any size up to the plan's per-file upload limit and the user's
+remaining storage, kept in the user's storage (a file that doesn't fit is refused with a dialog to the
+user). `mimeType` is ignored.
 
 **Returns:** `Promise<string | false>` (URL or `false`)
 
@@ -2200,7 +2326,8 @@ Get public URL for plugin file.
 ### Plugin Store (`ArrivalSpace.pluginStore`)
 
 A small shared store per space for lists that many visitors add to — best times, votes, high
-scores. Any logged-in visitor can write; everyone in the space reads the same entries.
+scores. Every visitor can read and write, guests included (a guest has a guest account); everyone in the
+space reads the same entries.
 
 - Values are strings up to 1024 characters (stringify objects yourself); keys up to 64.
 - `numval` is a number the server sorts by, so a leaderboard is one `get` call.
@@ -2230,6 +2357,36 @@ scores. Any logged-in visitor can write; everyone in the space reads the same en
 #### `ArrivalSpace.pluginStore.delete(key, options?)`
 
 Delete your own entry for `key`. **Returns:** `Promise<boolean>`
+
+#### `ArrivalSpace.pluginStore.increment(key, by?, options?)`
+
+Add `by` (default 1, negative subtracts) to a counter in one database step: increments from many
+visitors at once all count. A new counter starts at 0. API 1.45.0.
+
+| Option | Type | Description |
+|---|---|---|
+| `shared` | `boolean` | One counter for the whole space (a total, a rock's damage), stored under user id `0`; otherwise the visitor's own |
+| `min` / `max` | `number` | A step that would go below / above is not taken (`applied: false`) |
+| `spaceId` | `string?` | Another space |
+
+**Returns:** `Promise<{ applied: boolean, value: number } | false>` — `value` is the counter after the call
+(with other visitors' steps in between). `get(key)` lists it like any entry. `by` is the caller's: a visitor
+with the browser's devtools can send any step, and `min` / `max` still hold. A shared key can't start
+with `claim:`.
+
+#### `ArrivalSpace.pluginStore.claim(key, options?)` / `release(key, options?)`
+
+One owner per space and key until the claim expires: a seat, a game slot, a cabinet. The owner claiming
+again renews it; `release` frees the visitor's own claim, never another's. `key` up to 58 characters.
+`options.seconds`: how long it lasts, 1–3600, default 60. API 1.45.0.
+
+**Returns:** `claim` → `Promise<{ mine: boolean, owner: string, expiresAt: number } | false>` (`owner`: the
+user id holding it, `expiresAt` in ms); `release` → `Promise<boolean>`.
+
+```javascript
+const seat = await ArrivalSpace.pluginStore.claim('seat-3', { seconds: 120 });
+if (seat && seat.mine) sitDown();
+```
 
 ```javascript
 // Best time per player, top 10 fastest
@@ -2375,6 +2532,11 @@ free model writes ~90 output tokens/s, so a large piece of code takes minutes,
 and the promise resolves when it is done (the server hands over after 20 s and
 `ai.complete` polls for the result).
 
+**Retention.** A call on the free model is stored on the server with its `system`, `messages` and
+answer, the visitor, space and entity (the ledger its budgets are counted from, readable by the
+arrival.space team); nothing deletes these rows. A call on an owner's key stores only its usage (model,
+tokens, cost), not the text. What the model provider keeps is the provider's policy.
+
 On plugin instances there is a forwarder `this.aiComplete(opts)` that auto-fills
 `entityId` with this entity's id.
 
@@ -2416,7 +2578,7 @@ about half a second after they stop, and they can interrupt it (OpenAI `gpt-real
 browser to provider over WebRTC). The browser asks for the microphone on the first call. The
 conversation is the local visitor's alone - other players don't hear it - and ends after 10
 minutes, on `stop()`, when `entity` is destroyed, or on a phone when the visitor leaves the browser
-(another app, the screen locked). Connecting takes about 4-5 s. Every
+(another app, the screen locked, the window losing the focus). Connecting takes about 4-5 s. Every
 conversation - the instructions and what both sides said - is kept for review by the arrival.space
 team. Requires `ArrivalSpace.VERSION >= 1.24.0`.
 
@@ -2500,7 +2662,8 @@ See `docs/multiplayer.md` for `attribute()` and `ArrivalSpace.net`.
 
 ### XR / Passthrough (`ArrivalSpace.xr`)
 
-Control WebXR sessions (VR and AR passthrough) from plugins.
+Control WebXR sessions (VR and AR passthrough) from plugins, and what VR draws at the player's
+hands.
 
 #### `ArrivalSpace.xr.getState()`
 
@@ -2593,6 +2756,76 @@ unsub();
 ```
 
 The callback receives the same state object as `getState()`. Returns an unsubscribe function.
+
+#### What VR draws: `setLaser`, `setHands`, `setControllers`
+
+Three setters change the laser, the tracked hands and the controller models. Each returns
+`() => void`, which goes back to the look before (safe to call twice; call it in `destroy()`).
+Several vibes can hold a look at once: a later call's keys win over an earlier one's, a key nobody
+sets keeps the platform's look. Colours are `'#rrggbb'`, `{ r, g, b }` (0..1) or a `pc.Color`.
+Pointing, clicking, pinching, buttons and tracking work the same whatever is drawn. Requires
+`ArrivalSpace.VERSION >= 1.46.0`.
+
+#### `ArrivalSpace.xr.setLaser(options)`
+
+The ray from the pointing controller or hand, and its dot where it meets something.
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `color` | colour | white | The beam |
+| `cursorColor` | colour | the beam's | The dot |
+| `width` | `number` | `0.006` | The beam's width at the controller in m; it narrows along the beam |
+| `visible` | `boolean` | `true` | `false`: no beam or dot |
+
+```javascript
+this._laser = ArrivalSpace.xr.setLaser({ color: "#ff3355", width: 0.01 });
+// in destroy(): this._laser?.();
+```
+
+#### `ArrivalSpace.xr.setHands(options)`
+
+The tracked hands (hand tracking, no controllers held). The platform draws a translucent
+light-grey hand, solid at its outline and fading out at the wrist, posed from the WebXR hand
+joints. Hands are hidden while tracking is lost and while `hideXrControllers()` is held.
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `color` | colour | light grey | The platform's hand |
+| `opacity` | `number` | `1` | 0..1, times the hand's own (see-through inside, solid at the outline) |
+| `model` | `string` \| `{ left, right }` | – | GLB url for both hands, or one per hand, in place of the platform's |
+| `visible` | `boolean` | `true` | `false`: no hands drawn |
+
+A `model` is a skinned GLB, real size in m, with bones named like the WebXR joints (`wrist`;
+`thumb-metacarpal`, `thumb-phalanx-proximal`, `thumb-phalanx-distal`, `thumb-tip`;
+`index-finger-metacarpal`, `-phalanx-proximal`, `-phalanx-intermediate`, `-phalanx-distal`, `-tip`,
+the same for `middle`, `ring`, `pinky`) and turned like them (-Z along the bone toward the
+fingertip, as in the WebXR input profiles' `generic-hand` model). Each bone takes its joint's pose
+every frame, a joint without a bone is left out, and the model draws with its own materials. The
+joints themselves: `pc.app.xr.input.inputSources[i].hand.getJointById("index-finger-tip")`
+(`getPosition()`, `getRotation()`, `radius`).
+
+```javascript
+this._hands = ArrivalSpace.xr.setHands({ color: "#66ccff", opacity: 0.6 });
+```
+
+#### `ArrivalSpace.xr.setControllers(options)`
+
+The controller models drawn at the player's hands; by default the headset's own (Quest 3 / 3S,
+Quest Pro, Quest 2).
+
+| Option | Type | Default | Description |
+|--------|------|---------|-------------|
+| `model` | `string` \| `{ left, right }` | – | GLB url for both controllers, or one per hand, in place of the controller |
+| `visible` | `boolean` | `true` | `false`: no controller models (as `hideXrControllers()`, which also hides the hands) |
+
+A `model`'s origin and axes are the controller's grip (the WebXR grip space: in the palm, -Z
+pointing out of the fist), real size in m. The grip pose itself:
+`pc.app.xr.input.inputSources[i].getPosition()` / `getRotation()`.
+
+```javascript
+// a sword in the right hand, the left controller stays
+this._sword = ArrivalSpace.xr.setControllers({ model: { right: swordUrl } });
+```
 
 ---
 
@@ -2698,6 +2931,40 @@ The engine is PlayCanvas v2. The v1 API is gone: no `model` component (use `rend
   its shape also stays in the parent's compound.
 - Collision shapes ignore entity scale, their own and their parents': size them in world units
   (`halfExtents`, `radius`, `height`).
+- A static body takes its entity's pose when it is enabled and keeps it: after moving or reparenting
+  an entity that already has one, call `rb.teleport(e.getPosition(), e.getRotation())`. Moving the
+  vibe's entity in the editor re-syncs the static bodies under it.
+- Collision filtering: `rigidbody.group` and `rigidbody.mask` (bit masks); two bodies collide when each
+  one's group is in the other's mask. Defaults by type: static `pc.BODYGROUP_STATIC` (2) /
+  `pc.BODYMASK_NOT_STATIC`, dynamic `pc.BODYGROUP_DYNAMIC` (1) / `pc.BODYMASK_ALL`, kinematic
+  `pc.BODYGROUP_KINEMATIC` (4) / `pc.BODYMASK_ALL`; changing `type` resets both to these. User groups are
+  `pc.BODYGROUP_USER_1`–`_8` (128 … 16384); the player's capsule is group `1 << 8` (256, the same bit as
+  `USER_2`, also `pc.BODYGROUP_CHARACTERCONTROLLER`).
+- A camera renders the layers in `camera.layersSet`, which only the `camera.layers` setter updates:
+  `camera.layers.push(id)` (with or without `layer.addCamera`) leaves the new layer undrawn; assigning a
+  new array (`camera.layers = [...camera.layers, id]`) draws it.
+- `mesh.update()` after `mesh.clear()`, or with more vertices than the mesh had, builds a new vertex
+  buffer from only the streams set since the last update: a stream not set again (e.g. UV1) is gone.
+  Without `clear()` and within the vertex count, streams not set again keep their data.
+- `pc.GltfExporter` writes a vertex stream with a custom semantic (`pc.SEMANTIC_ATTR0`–`15`) as an
+  attribute named `""`, and writes no `normalized` flag on accessors: a normalized integer stream
+  (8-bit vertex colours) reads back as raw integers.
+- `texture.setSource(canvas)` with a canvas of another size than the texture had keeps the old GPU storage on
+  WebGL: the panel turns black or shows a stale part (GL error "offset overflows texture dimensions"). For a
+  new size, create a new `pc.Texture` and assign it to the material; `setSource` / `upload()` only for the
+  same size.
+- `quat.slerp(a, b, alpha)` ignores `alpha` when `a` and `b` are less than ~0.1° apart and returns their
+  midpoint, a jump in per-frame smoothing (`alpha` ≈ 0.04 moves halfway at once). Smooth small turns with
+  your own normalized lerp.
+- On WebGPU a texture from a canvas, video or `ImageBitmap` is uploaded upright whatever its `flipY`
+  (WebGL honours `flipY`): a canvas texture with `flipY: true` that looks right on WebGL is upside down on
+  WebGPU. Flip the drawing or the UVs instead.
+- Setting a particle system's graph (`velocityGraph`, `colorGraph`, `scaleGraph`, …) rebuilds its GPU
+  textures without freeing the old ones: GPU memory grows with every set. Set graphs once, not per frame.
+- A GLSL `pc.ShaderMaterial` is transpiled for WebGPU, where a `sampler2D` cannot be a function parameter
+  and a texture read inside a branch or loop that depends on a value (non-uniform control flow) is invalid:
+  the pipeline fails and the whole frame is black, with only GPU warnings in the console (no shader error).
+  Read textures at the top level of `main`; such a shader works on WebGL2.
 - The plugin's entity takes its entity's position and rotation, never its `data.scale`: size what the
   vibe creates itself (e.g. `this.createModel(url, { scale })`).
 

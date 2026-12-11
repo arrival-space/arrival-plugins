@@ -24,6 +24,28 @@ cd 45637586_1234
 #   edit files under space/ (room.json, entities/*.json, plugins/*.mjs, assets/*) with any editor + git
 arrival validate                 # server-side dry-run — catch problems before applying
 arrival push                     # apply to the live space
+arrival render [-o shot.jpg]     # load it in the server's headless browser: picture, load time, console
+```
+
+The editor's processing jobs (inside a workspace they take its space; elsewhere pass `--space <id>`). They and
+`arrival render` come with a paid plan (Creator and up):
+
+```bash
+arrival optimize <entityId> [--levels 4]     # Optimize for Streaming: a splat's LOD tree; glbUrl becomes lod-meta.json
+arrival collision <entityId> [--detail 3]    # Generate Collision: walkable mesh for a splat, sets collisionUrl
+arrival video-to-splat clip.mov [--preset high]   # train a splat from a video or photos (local files are uploaded)
+arrival intro-video                          # the 20 s video the space's tile plays in explore
+arrival job <jobId> [--wait]                 # a job's status and result; --wait follows the worker's progress
+arrival render --set-screenshot --no-ui      # make a fresh picture the space's screenshot
+```
+
+Copy and share:
+
+```bash
+arrival duplicate [--title "Copy"] [--pull]  # a new Closed copy of the space
+arrival editors                              # who may edit / view it
+arrival editors --add anna --role viewer     # a user id or a name that finds one account
+arrival editors --remove 12345678
 ```
 
 Avatars:
@@ -31,6 +53,14 @@ Avatars:
 ```bash
 arrival avatar list [--json]                 # your avatars: id, GLB url, thumbnail
 arrival avatar create avatar.glb [--gender female] [--json]   # add a finished GLB as a new avatar
+```
+
+Chat (chat.arrival.space, sent as you; end-to-end-encrypted groups stay in the chat app):
+
+```bash
+arrival chat list [--json]                   # your DMs and groups: chat id, name, unread
+arrival chat read <chatId> [--limit 50]      # latest messages, oldest first (doesn't mark them read)
+arrival chat post <chatId|userId> "text"     # a user id opens the direct conversation; "-" reads stdin
 ```
 
 ### Starting from scratch

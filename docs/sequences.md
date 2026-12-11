@@ -178,6 +178,8 @@ sequencePlayer.setGetter("position", () => {
 
 If you omit `entityId`, the binding is global. For new cutscene/object work, prefer explicit `entityId` bindings so multi-entity sequences stay predictable.
 
+The Sequence Editor shows, for each entity in the sequence, the adapters registered under that entity's id. An adapter under an id no entity in the sequence has (a made-up key like `"spark-effect"`) still plays, but never appears as a track in the editor.
+
 ## Markers
 
 Markers do not affect interpolation. They are just timed events:
@@ -302,7 +304,9 @@ That is the same interpolation the current client uses for authored cutscenes.
 ## Cutscene Entities
 
 Most cutscenes are authored visually in the in-app **Sequence Editor** and saved
-on a cutscene entity, rather than built in code. A plugin interacts with one by
+on a cutscene entity, rather than built in code. A cutscene entity with `data.autoPlay: true` (camelCase -
+not the sequence's `autoplay` below) plays as the space's intro once the loading screen is gone;
+`pauseCutscene()` holds it, e.g. until a vibe's welcome dialog is closed. A plugin interacts with one by
 picking the entity (`editor: "entity"`, `filterTypes: ["cutscene"]`) and
 resolving its controller:
 
