@@ -1,6 +1,6 @@
 {
   "name": "@arrival-space/cli",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "description": "Arrival.Space CLI — build and share 3D spaces (Gaussian splats, 3D models, plugins) as local files: pull / push / validate",
   "bin": {
     "arrival": "index.js"

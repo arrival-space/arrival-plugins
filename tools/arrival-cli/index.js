@@ -8,6 +8,9 @@
 //   arrival pull <spaceId>        download a space into ./<spaceId>/
 //   arrival validate              server-side dry-run of the current workspace
 //   arrival push                  apply the current workspace to the live space
+//   arrival render [spaceId]      a picture of the space as it is now + its console
+//   arrival optimize|collision|video-to-splat|intro-video   the editor's processing jobs
+//   arrival duplicate | editors   copy a space; who may edit or view it
 //   arrival chat list|read|post   your chats on chat.arrival.space
 //
 // A pulled workspace is a git-friendly repo of files under space/. Edit them with your own
@@ -67,6 +70,10 @@ Good to know:
   No hot reload — reload the browser tab to see a push. Last-writer-wins: pull fresh before big
   edits (every push snapshots server-side first, so a bad push is undoable in-app). Assets <= 25 MB.
   Big splat/model/image: \`arrival upload <file>\` prints a CDN URL for an entity's glbUrl.
+  See it: \`arrival render\` loads the space in a headless browser — picture, load time, console.
+  The editor's jobs: \`arrival optimize <entityId>\` (streaming LOD), \`arrival collision <entityId>\`,
+  \`arrival video-to-splat <video|photos…>\`, \`arrival intro-video\`. Copy and share: \`arrival duplicate\`,
+  \`arrival editors --add <user> [--role viewer]\`. Inside a workspace these take its space by default.
   Chat as you: \`arrival chat list\`, \`arrival chat read <chatId>\`, \`arrival chat post <chatId|userId> "text"\`.
 
 Docs: https://codex.arrival.space/api/cli
@@ -328,6 +335,177 @@ function printValidationErrors(json) {
     console.error("✗ Validation failed:");
     for (const e of (json.validationErrors || [])) console.error(`  ${e.file}: ${e.message}`);
 }
+
+// The space a command works on: the one named, else the workspace in the current directory.
+function spaceOf(spaceId) {
+    if (spaceId) return spaceId;
+    try {
+        return ws.readManifest(path.resolve(".")).spaceId;
+    } catch {
+        throw new Error("name a space (--space <spaceId>), or run this inside a pulled workspace");
+    }
+}
+
+const num = (v) => Number(v);
+
+program.command("render")
+    .description("Load the space in the server's headless browser (as you, offline) and save a picture of it as it is now; prints the load time, renderer and console")
+    .argument("[spaceId]", "space id (default: the workspace's)")
+    .option("-o, --out <file>", "where to save the picture (default: render-<spaceId>.jpg)")
+    .option("--screen <preset>", "desktop | tablet | mobile | mobile-landscape (default desktop)")
+    .option("--renderer <api>", "webgpu | webgl2 (default: the space's own setting)")
+    .option("--no-ui", "the 3D scene and plugin UI only, without the app's menus")
+    .option("--set-screenshot", "also make it the space's screenshot (tiles, loading screen, shared links)")
+    .option("--json", "print the result as JSON (for tools)")
+    .action(async (spaceId, opts) => {
+        const cfg = config.load();
+        try {
+            const id = spaceOf(spaceId);
+            const body = { screen: opts.screen, renderer: opts.renderer, set_as_screenshot: !!opts.setScreenshot };
+            if (opts.ui === false) body.ui = false;
+            if (!opts.json) console.log(`Rendering ${id} (15-90 s)…`);
+            const r = await api.renderSpace(cfg, id, body);
+            const file = path.resolve(opts.out || `render-${id}.jpg`);
+            const img = await fetch(r.image_url);
+            if (!img.ok) throw new Error(`the picture could not be downloaded (${img.status}): ${r.image_url}`);
+            fs.writeFileSync(file, Buffer.from(await img.arrayBuffer()));
+            if (opts.json) { console.log(JSON.stringify({ ...r, file })); return; }
+            console.log(`✓ ${file}${r.screenshot_set ? "  (now the space's screenshot)" : ""}`);
+            if (r.load) console.log(r.load.replace(/^/gm, "  "));
+            console.log(r.console ? `\nConsole:\n${r.console}` : "\nConsole: (empty)");
+        } catch (e) { fail(e); }
+    });
+
+program.command("optimize")
+    .description("Optimize for Streaming: queue a level-of-detail tree for a splat entity; its glbUrl switches to lod-meta.json when the workers are done")
+    .argument("<entityId>", "the splat model entity")
+    .option("--space <spaceId>", "space id (default: the workspace's)")
+    .option("--levels <n>", "1-6 (4)", num)
+    .option("--chunk-count <n>", "128-1024 (512)", num)
+    .option("--chunk-extent <n>", "2-16 (8)", num)
+    .option("--engine <name>", "splat-transform (Adaptive, default) | splat-lod (Uniform)")
+    .action(async (entityId, opts) => {
+        const cfg = config.load();
+        try {
+            const id = spaceOf(opts.space);
+            const d = await api.optimizeSplat(cfg, id, entityId, { levels: opts.levels, chunkCount: opts.chunkCount, chunkExtent: opts.chunkExtent, engine: opts.engine });
+            console.log(`✓ Optimize for Streaming queued for ${entityId} (job ${d.job_seq})`);
+            console.log("  when it is done the entity's glbUrl is the tree's lod-meta.json — `arrival pull` shows it");
+        } catch (e) { fail(e); }
+    });
+
+program.command("collision")
+    .description("Generate Collision: build a walkable mesh for a splat entity on the CPU worker and set its collisionUrl")
+    .argument("<entityId>", "the splat entity")
+    .option("--space <spaceId>", "space id (default: the workspace's)")
+    .option("--detail <n>", "1-10 (1); higher = finer mesh", num)
+    .option("--radius <m>", "drop points beyond this distance from the centre (200)", num)
+    .option("--min-opacity <n>", "0-1 (0.1); drops faint floaters", num)
+    .option("--max-scale <n>", "drop splats larger than this (1.0); 0 = off", num)
+    .option("--triangles <n>", "triangle cap (350000)", num)
+    .option("--no-wait", "start it and print the job id instead of waiting")
+    .action(async (entityId, opts) => {
+        const cfg = config.load();
+        try {
+            const id = spaceOf(opts.space);
+            const { job_id } = await api.generateCollision(cfg, id, entityId, {
+                detail: opts.detail, radius: opts.radius, minOpacity: opts.minOpacity, maxScale: opts.maxScale, triangles: opts.triangles,
+            });
+            if (!opts.wait) { console.log(`✓ Generate Collision started (job ${job_id}); the entity's collisionUrl is set when it is done`); return; }
+            console.log("Building the collision mesh on the CPU worker (usually a few minutes)…");
+            const r = await api.waitForJob(cfg, job_id, { pollMs: 3000, timeoutMs: 25 * 60 * 1000 });
+            console.log(`✓ ${entityId}: collisionUrl = ${r.collision_url} (${r.seconds}s)`);
+            if (r.no_collision) console.log("  note: the entity has data.noCollision set, so its collision stays off until that is cleared");
+            console.log("  `arrival pull` brings the change into a workspace");
+        } catch (e) { fail(e); }
+    });
+
+program.command("video-to-splat")
+    .description("Video to Splat: train a Gaussian splat from a video or photos on the GPU workers; a new entity holds it once done")
+    .argument("<sources...>", "local files or https links: videos (.mp4 .mov …) or photos (.jpg .png .webp), not a mix")
+    .option("--space <spaceId>", "space id (default: the workspace's)")
+    .option("--preset <name>", "draft | normal | high (default normal; high needs a Creator plan)")
+    .option("--name <text>", "the entity's name")
+    .action(async (sources, opts) => {
+        const cfg = config.load();
+        try {
+            const id = spaceOf(opts.space);
+            const urls = [];
+            for (const s of sources) {
+                if (/^https:\/\//i.test(s)) { urls.push(s); continue; }
+                if (!fs.existsSync(s)) throw new Error(`file not found: ${s}`);
+                process.stdout.write(`uploading ${path.basename(s)} … `);
+                urls.push((await api.uploadFile(cfg, s)).url);
+                console.log("ok");
+            }
+            const d = await api.videoToSplat(cfg, id, { urls, preset: opts.preset, name: opts.name });
+            console.log(`✓ Video to Splat started (job ${d.job_id}) — entity ${d.entity_id}; its glbUrl is filled when the splat is trained (tens of minutes)`);
+        } catch (e) { fail(e); }
+    });
+
+program.command("intro-video")
+    .description("Render Intro Video: the 20 s video of the space's intro that its tile in explore plays (rendered from the saved space)")
+    .argument("[spaceId]", "space id (default: the workspace's)")
+    .action(async (spaceId) => {
+        const cfg = config.load();
+        try {
+            const d = await api.renderIntroVideo(cfg, spaceOf(spaceId));
+            console.log(`✓ Intro video queued (job ${d.job_seq}); it replaces the space's previous one in a few minutes`);
+        } catch (e) { fail(e); }
+    });
+
+program.command("duplicate")
+    .description("Copy a space with all its entities into a new Closed space of yours")
+    .argument("[spaceId]", "space id (default: the workspace's)")
+    .option("--title <text>", "title of the copy (default: the original's + \" (Duplicate)\")")
+    .option("--pull", "check the copy out into ./<newSpaceId> right away")
+    .action(async (spaceId, opts) => {
+        const cfg = config.load();
+        try {
+            const { spaceId: copy } = await api.duplicateSpace(cfg, spaceOf(spaceId), opts.title);
+            console.log(`✓ Copied to ${copy}`);
+            if (opts.pull) await pullInto(cfg, copy, path.resolve(copy), false);
+        } catch (e) { fail(e); }
+    });
+
+// <who>: a user id, or a name / username that finds exactly one account.
+async function resolveUser(cfg, who) {
+    if (/^\d+$/.test(who)) return { userId: who, name: who };
+    const users = await api.searchUsers(cfg, who);
+    const exact = users.filter((u) => [u.name, u.uniqueName].some((n) => n && n.toLowerCase() === who.toLowerCase()));
+    const pick = exact.length === 1 ? exact : users;
+    if (pick.length === 1) return pick[0];
+    const list = users.map((u) => `  ${u.userId}  ${u.name}${u.uniqueName ? ` (@${u.uniqueName})` : ""}`).join("\n");
+    throw new Error(users.length ? `"${who}" matches ${users.length} accounts — pass the user id:\n${list}` : `no account matches "${who}"`);
+}
+
+program.command("editors")
+    .description("Who may edit (editor) or open while Closed (viewer) a space besides its owner; --add / --remove change it (owner and team admins)")
+    .argument("[spaceId]", "space id (default: the workspace's)")
+    .option("--add <user>", "a user id or name to add, or whose role to change")
+    .option("--role <role>", "editor | viewer", "editor")
+    .option("--remove <user>", "a user id or name to take off the list")
+    .option("--json", "print the list as JSON (for tools)")
+    .action(async (spaceId, opts) => {
+        const cfg = config.load();
+        try {
+            const id = spaceOf(spaceId);
+            if (opts.add) {
+                const u = await resolveUser(cfg, opts.add);
+                await api.setEditor(cfg, id, u.userId, opts.role);
+                console.log(`✓ ${u.name} is ${opts.role === "viewer" ? "a viewer" : "an editor"} of ${id}`);
+            }
+            if (opts.remove) {
+                const u = await resolveUser(cfg, opts.remove);
+                await api.removeEditor(cfg, id, u.userId);
+                console.log(`✓ ${u.name} removed from ${id}`);
+            }
+            const editors = await api.listEditors(cfg, id);
+            if (opts.json) { console.log(JSON.stringify(editors)); return; }
+            if (!editors.length) { console.log("(only the owner)"); return; }
+            for (const e of editors) console.log(`${String(e.userId).padEnd(10)} ${e.role.padEnd(7)} ${e.name}`);
+        } catch (e) { fail(e); }
+    });
 
 // arrival avatar publish — a Gaussian-splat avatar onto the account from a Splat.js package
 // (the files the avatar pipeline exports: splat, SBA1 binding, rig GLB snapshot, fit JSON,

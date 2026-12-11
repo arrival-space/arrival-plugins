@@ -145,17 +145,63 @@ async function uploadFile(cfg, filePath) {
         return { url: done.json.data.url || null, resource_key: done.json.data.resource_key };
     }
     if (done.res.status === 202 && done.json && done.json.data && done.json.data.job_id) {
-        const jobId = done.json.data.job_id;
-        for (let i = 0; i < 150; i++) {
-            await new Promise((r) => setTimeout(r, 2000));
-            const poll = await request(cfg, "GET", `/api/v1/jobs/${encodeURIComponent(jobId)}`);
-            const jd = (poll.json && poll.json.data) || poll.json || {};
-            if (jd.job_status === "completed") return { url: (jd.result && jd.result.url) || null, resource_key: jd.result && jd.result.resource_key };
-            if (jd.job_status === "failed") throw new Error(jd.error || jd.message || "Upload processing failed");
-        }
-        throw new Error("Upload processing timed out");
+        const result = await waitForJob(cfg, done.json.data.job_id, { timeoutMs: 5 * 60 * 1000 });
+        return { url: result.url || null, resource_key: result.resource_key };
     }
     throw new Error((done.json && done.json.message) || `Upload finalize failed (${done.res.status})`);
+}
+
+// Polls GET /api/v1/jobs/:jobId (uploads, renders, collision meshes) -> the finished job's result.
+async function waitForJob(cfg, jobId, { pollMs = 2000, timeoutMs } = {}) {
+    const until = Date.now() + timeoutMs;
+    while (Date.now() < until) {
+        await new Promise((r) => setTimeout(r, pollMs));
+        const poll = await request(cfg, "GET", `/api/v1/jobs/${encodeURIComponent(jobId)}`);
+        const jd = (poll.json && poll.json.data) || {};
+        if (!poll.res.ok) throw new Error((poll.json && poll.json.message) || `Job status failed (${poll.res.status})`);
+        if (jd.job_status === "completed") return jd.result || {};
+        if (jd.job_status === "failed") throw new Error(jd.error || jd.message || "The job failed");
+    }
+    throw new Error(`Job ${jobId} has not finished yet (GET /api/v1/jobs/${jobId} reports it for an hour)`);
+}
+
+// A JSON request whose answer is { status: "ok", data } -> data; anything else throws the server's message.
+async function callJSON(cfg, method, apiPath, body) {
+    const { res, json } = await request(cfg, method, "/api/v1" + apiPath, body === undefined ? {} : {
+        body: JSON.stringify(body),
+        headers: { "Content-Type": "application/json" },
+    });
+    if (!res.ok || !json || json.status !== "ok") throw new Error((json && json.message) || `${method} ${apiPath} failed (${res.status})`);
+    return json.data;
+}
+
+const spacePath = (spaceId) => `/spaces/${encodeURIComponent(spaceId)}`;
+const entityPath = (spaceId, entityId) => `${spacePath(spaceId)}/entities/${encodeURIComponent(entityId)}`;
+
+// A fresh picture of the space in the server's inspector browser -> { image_url, load, console, screenshot_set }.
+async function renderSpace(cfg, spaceId, opts = {}) {
+    const { job_id } = await callJSON(cfg, "POST", `${spacePath(spaceId)}/render`, opts);
+    return waitForJob(cfg, job_id, { timeoutMs: 4 * 60 * 1000 });
+}
+
+// The editor's processing jobs (backend api/space_processing.js).
+const optimizeSplat = (cfg, spaceId, entityId, settings) => callJSON(cfg, "POST", `${entityPath(spaceId, entityId)}/optimize`, settings);
+const generateCollision = (cfg, spaceId, entityId, settings) => callJSON(cfg, "POST", `${entityPath(spaceId, entityId)}/collision`, settings);
+const videoToSplat = (cfg, spaceId, body) => callJSON(cfg, "POST", `${spacePath(spaceId)}/video-to-splat`, body);
+const renderIntroVideo = (cfg, spaceId) => callJSON(cfg, "POST", `${spacePath(spaceId)}/intro-video`, {});
+
+// Space sharing.
+const duplicateSpace = (cfg, spaceId, title) => callJSON(cfg, "POST", `${spacePath(spaceId)}/duplicate`, title ? { title } : {});
+const listEditors = async (cfg, spaceId) => (await callJSON(cfg, "GET", `${spacePath(spaceId)}/editors`)).editors;
+const removeEditor = (cfg, spaceId, userId) => callJSON(cfg, "DELETE", `${spacePath(spaceId)}/editors/${encodeURIComponent(userId)}`);
+const searchUsers = async (cfg, query) => (await callJSON(cfg, "GET", `/users/search?q=${encodeURIComponent(query)}`)).users;
+
+// Adds userId with role, or changes the role of someone already on the list (POST would add a second row).
+async function setEditor(cfg, spaceId, userId, role) {
+    const listed = (await listEditors(cfg, spaceId)).some((e) => String(e.userId) === String(userId));
+    return listed
+        ? callJSON(cfg, "PATCH", `${spacePath(spaceId)}/editors/${encodeURIComponent(userId)}`, { role })
+        : callJSON(cfg, "POST", `${spacePath(spaceId)}/editors`, { userId, role });
 }
 
 // Register a Gaussian-splat avatar from uploaded resource keys (POST /api/v1/avatars/splat):
@@ -262,4 +308,8 @@ async function postChat(cfg, to, text) {
     return { chatId, message: json.comment };
 }
 
-module.exports = { listChats, readChat, postChat, fetchGuide, listSpaces, createSpace, pull, apply, applyChangeset, uploadFile, createSplatAvatar, listAvatars, createGlbAvatar, cleanUrl, avatarThumbnail };
+module.exports = {
+    listChats, readChat, postChat, fetchGuide, listSpaces, createSpace, pull, apply, applyChangeset, uploadFile, createSplatAvatar,
+    listAvatars, createGlbAvatar, cleanUrl, avatarThumbnail, waitForJob, renderSpace, optimizeSplat, generateCollision, videoToSplat,
+    renderIntroVideo, duplicateSpace, listEditors, setEditor, removeEditor, searchUsers,
+};
