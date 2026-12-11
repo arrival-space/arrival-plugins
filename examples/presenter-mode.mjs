@@ -12,10 +12,6 @@
  * One presentation at a time. Late joiners pick up the running presentation within a second;
  * if the presenter leaves the space or stops sending, viewers get their own camera back.
  *
- * On explore.arrival.space the page's Camera menu has these controls instead (app.presenterControls): the bar is
- * only the viewer's banner, what it would show goes out as "presenterMode:state" and the menu's picks come in as
- * "presenterMode:command". There it runs in every space, this file loaded by the client when the space has none.
- *
  * Features demonstrated:
  * - ArrivalSpace.net.send / on / onPlayerJoin / onPlayerLeave: a pose stream plus a heartbeat,
  *   so no state needs to be stored or cleaned up
@@ -86,12 +82,7 @@ export class PresenterMode extends ArrivalScript {
         });
         this._makeDraggable();
 
-        this._page = this.app.presenterControls === true;
-        const onCommand = (action) => this._command(action);
-        this.app.on("presenterMode:command", onCommand);
-
         this._offs = [
-            () => this.app.off("presenterMode:command", onCommand),
             ArrivalSpace.net.on(POSE, (d) => this._onPose(d)),
             ArrivalSpace.net.on(STOP, (d) => String(d.senderId) === this._remote?.userID && this._release()),
             ArrivalSpace.net.on(GATHER, (d) => this._gathered(d)),
@@ -124,16 +115,6 @@ export class PresenterMode extends ArrivalScript {
         if (this._presenting) ArrivalSpace.net.send(STOP, {});
         if (this._following) this._stopFollowing();
         this.removeUI();
-        if (this._page) this.app.fire("presenterMode:state", null, this);
-    }
-
-    /** A pick in explore's Camera menu. */
-    _command(action) {
-        if (action === "present" && !this._presenting && !this._remote) this.startPresenting();
-        if (action === "stop" && this._presenting) this.stopPresenting();
-        if (action === "gather" && this._presenting) this.gather();
-        if (action === "follow" && this._remote && !this._following) this.follow();
-        if (action === "unfollow" && this._following) this.stopFollowing();
     }
 
     // ── Presenter ──────────────────────────────────────────────
@@ -362,10 +343,8 @@ export class PresenterMode extends ArrivalScript {
         const dot = `<span style="flex:none;width:9px;height:9px;border-radius:50%;background:#e5484d;box-shadow:0 0 8px #e5484d"></span>`;
         const esc = (s) => String(s || "").replace(/[<>&"]/g, "");
         const name = esc(this._remote?.name);
-        if (this._page) this._tellPage(canPresent);
         let html = "";
         if (this._presenting) {
-            if (this._page) return this._show("");
             const viewers = ArrivalSpace.net.getPlayers();
             const n = viewers.length;
             html = `${dot}<span>Presenting to ${n} ${n === 1 ? "viewer" : "viewers"}</span>`
@@ -384,25 +363,10 @@ export class PresenterMode extends ArrivalScript {
             html = this._following
                 ? `${dot}<span>${name} is presenting</span>` + btn("stopFollowing", "Stop following")
                 : `<span>${name} is presenting</span>` + btn("follow", "Follow", true);
-        } else if (canPresent && !this._page) {
+        } else if (canPresent) {
             html = `<span>Presenter mode</span>` + btn("startPresenting", "Present", true);
         }
         this._show(html);
-    }
-
-    /** explore's Camera menu shows what the bar would: whether this visitor may present and to whom, who presents. */
-    _tellPage(canPresent) {
-        const state = {
-            canPresent,
-            others: ArrivalSpace.net.getPlayers().length,
-            presenting: this._presenting,
-            presenter: this._presenting ? null : this._remote?.name ?? null,
-            following: this._following,
-        };
-        const key = JSON.stringify(state);
-        if (key === this._stateKey) return;
-        this._stateKey = key;
-        this.app.fire("presenterMode:state", state, this);
     }
 
     _show(html) {
