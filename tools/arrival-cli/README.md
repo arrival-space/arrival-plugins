@@ -27,7 +27,8 @@ arrival push                     # apply to the live space
 arrival render [-o shot.jpg]     # load it in the server's headless browser: picture, load time, console
 ```
 
-The editor's processing jobs (inside a workspace they take its space; elsewhere pass `--space <id>`):
+The editor's processing jobs (inside a workspace they take its space; elsewhere pass `--space <id>`). They and
+`arrival render` come with a paid plan (Creator and up):
 
 ```bash
 arrival optimize <entityId> [--levels 4]     # Optimize for Streaming: a splat's LOD tree; glbUrl becomes lod-meta.json
