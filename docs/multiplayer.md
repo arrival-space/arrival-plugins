@@ -236,6 +236,29 @@ for (const p of ArrivalSpace.net.getPlayers()) console.log(p.userName, p.micOn);
 - Resolves `{ ok, players }` (how many connections it reached) or `{ error }`. At most 20 per 10 s.
 - `getPlayers()` entries carry `micOn`: the player announced a switched-on mic.
 
+### Who Hears Whom
+
+Each client decides who receives its own microphone, and how the voices it receives sound to it. Together they make private channels, one-way audio and announcements — a werewolf night, spectators the players can't hear, a host speaking to everyone. Requires `ArrivalSpace.VERSION` ≥ `1.48.0`.
+
+```javascript
+// night: the werewolves hear each other, everybody else is heard by nobody
+ArrivalSpace.net.setVoiceListeners(isWerewolf ? werewolfIds : []);
+// day: players are heard by players and spectators; a spectator only by spectators
+ArrivalSpace.net.setVoiceListeners(isPlayer ? [...playerIds, ...spectatorIds] : spectatorIds);
+ArrivalSpace.net.setVoiceListeners('all');                                     // the default
+
+// on a spectator's client: the players' voices come from the screen showing them, the host's like a call
+for (const id of playerIds) ArrivalSpace.net.setPlayerVoice(id, { position: screen.getPosition() });
+ArrivalSpace.net.setPlayerVoice(hostId, { spatial: false });
+ArrivalSpace.net.setPlayerVoice(id, { volume: 0 });                           // not received at all
+ArrivalSpace.net.setPlayerVoice(id, null);                                    // the usual voice again
+```
+
+- `setVoiceListeners(userIds)` is enforced by the voice server: a player left out is not sent the audio, whatever their client runs. Players who join later are left out unless listed; every tab of a listed user is in.
+- `setPlayerVoice(userId, { volume, position, spatial })` is this visitor's alone. `volume` multiplies the usual level (0: the voice is not downloaded); `position` is a world point the voice comes from instead of the avatar; `spatial: false` plays it at full volume wherever the visitor is. Each call replaces the player's earlier settings.
+- Both last until called again or the visitor leaves the Space. Every client applies its own: a vibe running on every client sets them from the shared game state.
+- Whether a visitor's mic is on stays theirs (the mic button, `toggleMic`); these only route what it sends.
+
 ---
 
 ## Player Awareness
@@ -539,6 +562,8 @@ textureUrl = attribute('', {
 | `micOn` | The visitor's own microphone is on (1.45.0) |
 | `toggleMic()` | The mic button's press; switches on only from the visitor's own click or key press. `false` when the Space has no voice chat for the visitor, or switching on without one (1.45.0) |
 | `onMicChanged(cb)` | `cb(on)` whenever the visitor's microphone goes on or off; returns the unsubscribe (1.45.0) |
+| `setVoiceListeners(userIds)` | Who receives the visitor's microphone: these user ids, or `'all'` (default); enforced by the voice server (1.48.0) |
+| `setPlayerVoice(userId, voice)` | How a player's voice sounds to this visitor: `{ volume, position, spatial }`, `null` resets (1.48.0) |
 | `sendToSpace(spaceId, type, data)` | Send message to the players of another space of the same creator (`'*'`: all of them) |
 | `mutePlayer(userId)` | Switch a player's mic off (`'*'`: everyone who can't edit); only for editors of the space |
 | `kickPlayer(userId)` | Remove a player from the space; only for editors of the space |
