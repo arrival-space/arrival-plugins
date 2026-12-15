@@ -304,6 +304,22 @@ declare class ArrivalScript extends pc.Script {
     /** True when running on a touch/mobile device. */
     readonly isMobile: boolean;
 
+    /**
+     * This vibe's server class (an exported class with `static server = true` in the same file), run once per Space
+     * on the platform's server: docs/server-vibes.md. VERSION ≥ 1.49.0; undefined on older clients.
+     */
+    readonly server: {
+        send(type: string, data?: any): void;
+        on(type: string, callback: (data: any) => void): () => void;
+        readonly state: any | null;
+        onState(callback: (state: any) => void): () => void;
+        readonly mode: "server" | "none";
+        readonly status: { running: boolean; mode: "server" | "none"; reason?: string };
+        onStatus(callback: (status: { running: boolean; mode: "server" | "none"; reason?: string }) => void): () => void;
+        restart(): void;
+        logs(): Promise<string[] | null>;
+    };
+
     // ── Scoped logging (also prints to the console; buffered for remix-agent diagnostics, rate-limited per vibe) ──
 
     /** Log a message (also `console.log`). */

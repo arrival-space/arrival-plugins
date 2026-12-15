@@ -27,6 +27,7 @@ export class MyPlugin extends ArrivalScript {
 - [API Reference](docs/api-reference.md) - ArrivalScript & ArrivalSpace API
 - [Properties](docs/properties.md) - Expose settings in the editor
 - [Multiplayer](docs/multiplayer.md) - Real-time sync & messaging
+- [Server classes](docs/server-vibes.md) - One authoritative server instance per Space (`this.server`)
 - [Sequences](docs/sequences.md) - Build cutscenes, object animation, and marker-driven events
 - [Cutscenes via MCP/CLI](docs/cutscenes-via-mcp.md) - Create cutscenes/animations headlessly with `.path` files (no plugin)
 - [Examples](examples/) - Ready-to-use plugin examples

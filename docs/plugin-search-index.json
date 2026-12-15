@@ -2,7 +2,7 @@
   "version": 1,
   "updated_at": "2026-10-09",
   "source": "curated",
-  "total_entries": 70,
+  "total_entries": 71,
   "entries": [
     {
       "path": "examples/ray-probe.mjs",
@@ -84,6 +84,13 @@
       "title": "Multiplayer API",
       "summary": "Guide to synchronized state and messaging with attribute() and ArrivalSpace.net for real-time multiplayer plugins.",
       "keywords": ["multiplayer", "networking", "attribute", "sync", "arrivalspace.net", "messages", "real-time"]
+    },
+    {
+      "path": "docs/server-vibes.md",
+      "kind": "doc",
+      "title": "Server classes (this.server)",
+      "summary": "A vibe file may export a server class (static server = true) next to its ArrivalScript: run once per Space on the platform's server for everyone (scores, waves, rounds, turns, hits). Its API (start, join, leave, message, tick, save; players, params, send, broadcast, setState, timers), the browser side (this.server.send / on / state / status), what exists on the server, and the limits (4 running Spaces per owner, memory, CPU, messages, state, save).",
+      "keywords": ["server", "server class", "this.server", "static server", "authoritative", "authority", "game server", "server-side", "host", "host election", "cheating", "anti-cheat", "scores", "waves", "rounds", "turns", "shared state", "setState", "broadcast", "tick", "save", "persist", "busy"]
     },
     {
       "path": "docs/properties.md",
