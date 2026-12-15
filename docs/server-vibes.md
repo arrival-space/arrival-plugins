@@ -54,6 +54,7 @@ export class ClickRaceServer {
 
 - The server class has no base class. It is found by `static server = true` on an exported class.
 - One server class per vibe file. Each vibe entity of a Space with such a file is its own instance.
+- A complete small game: `examples/hold-the-ring.mjs`.
 
 ## Server class
 

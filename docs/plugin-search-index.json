@@ -2,7 +2,7 @@
   "version": 1,
   "updated_at": "2026-10-09",
   "source": "curated",
-  "total_entries": 71,
+  "total_entries": 72,
   "entries": [
     {
       "path": "examples/ray-probe.mjs",
@@ -223,6 +223,14 @@
       "summary": "Smallest possible Arrival.Space plugin showing the basic script shape and lifecycle entry point.",
       "script_name": "helloWorld",
       "keywords": ["hello world", "minimal", "basic plugin", "starter", "simple example"]
+    },
+    {
+      "path": "examples/hold-the-ring.mjs",
+      "kind": "example",
+      "title": "Hold the Ring",
+      "summary": "King of the hill run by a server class (static server = true) in the same file: the server moves the ring, scores players from their positions each tick, runs the rounds on its own clock and keeps the Space's record with save(); the browser draws the ring and the scores (this.server.onState / on / onStatus) and answers the server's request for the vibe's position. Shared code, params live on the server, editor-only messages.",
+      "script_name": "holdTheRing",
+      "keywords": ["server", "server class", "this.server", "static server", "game server", "authoritative", "king of the hill", "rounds", "scores", "leaderboard", "record", "save", "setState", "broadcast", "tick", "player positions", "isEditor", "multiplayer game"]
     },
     {
       "path": "examples/hover-board.mjs",
