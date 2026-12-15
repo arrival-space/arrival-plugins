@@ -66,7 +66,7 @@ Methods (all optional, may be `async`):
 | `leave(player)` | that player left the Space or unloaded the vibe |
 | `message(player, type, data)` | the browser class called `this.server.send(type, data)` |
 | `tick(dt)` | `static tickRate` times a second (1–30, default 10); `dt` in seconds |
-| `save()` | on idle stop, server deploys, file changes and every 5 min; returns JSON-able data |
+| `save()` | on idle stop, server deploys, file changes and every 5 min; returns JSON-able data (synchronous: a promise or a throw keeps the last save) |
 
 `player`: `{ socketId, userID, isEditor, pos: { x, y, z }, rot }`. `socketId` equals the browser's
 `ArrivalSpace.net.getNetworkId()`. `userID` is `null` unless the realtime server verified the player.
@@ -81,22 +81,22 @@ On `this`:
 | `send(socketId \| [socketIds], type, data)` | to some players |
 | `broadcast(type, data, { except })` | to every player in the Space; `except`: socketId or array |
 | `setState(obj)` / `state` | shared state: every player gets it on change and when they join |
-| `setTimeout` / `setInterval` / `clearTimeout` / `clearInterval` | also as globals; run on the tick clock |
+| `setTimeout` / `setInterval` / `clearTimeout` / `clearInterval` | also as globals; run on the tick clock (fire at the first tick after they are due) |
 | `now()` | `Date.now()` |
 | `log` / `warn` / `error` | the Space's server log (`console.*` too) |
 
 On the server the file is loaded as a module with the browser's globals as stand-ins, so the browser class can
-be defined. Real there: `pc.Vec3`, `pc.math`, `Math`, `JSON`, `Date`, `Map`/`Set`, typed arrays, promises.
+be defined. Real there: the engine's `pc.math`, `pc.Vec2`, `pc.Vec3`, `pc.Quat`, `Math`, `JSON`, `Date`, `Map`/`Set`, typed arrays, promises.
 Everything else of the browser (`pc.*` otherwise, `ArrivalSpace`, `ArrivalScript` instances, `window`,
 `document`, `fetch`, entities, the scene) throws from a server class:
-`X is not available in a server class: the server has no engine, scene or page (only pc.Vec3 and pc.math)`.
+`X is not available in a server class: the server has no engine, scene or page (only pc.math, pc.Vec2, pc.Vec3 and pc.Quat)`.
 No `import`, `WebSocket`, `WebAssembly`, files or environment.
 
 ## Browser class: this.server
 
 | member | |
 |---|---|
-| `send(type, data)` | to this vibe's server class; dropped while it is not running |
+| `send(type, data)` | to this vibe's server class; sent once it has met this player (`join(player)`: a send in `initialize()` waits for that); dropped while it is not running |
 | `on(type, callback)` | messages from its `send` / `broadcast`; returns `off()` |
 | `state` / `onState(callback)` | the shared state (`null` before the first) |
 | `status` / `onStatus(callback)` | `{ running, mode, reason }` |
@@ -113,9 +113,9 @@ Clients older than API 1.49.0 have no `this.server` (`undefined`); `this.server?
 | stop after the last player left | 60 s (saved first) |
 | memory | 48 MB for all server classes of a Space |
 | CPU per call | 20 ms (`start` 1 s); 3 cut-offs in 10 s stop that vibe |
-| CPU per second | 200 ms for the Space; over it, ticks and messages wait; 30 s in a row over it stops the vibe that used most |
+| CPU per second | 200 ms for the Space; over it, ticks and messages are dropped for the rest of that second; 30 s in a row over it stops the vibe that used most |
 | messages in | 30 a second per player, 4 KB each; more is dropped and counted in the server log |
-| messages out | 32 KB each, 64 KB a second per player |
+| messages out | 32 KB each; 64 KB a second times the players in the Space, for all its server classes together; more is dropped |
 | shared state | 16 KB JSON, sent at most 4 times a second |
 | `save()` | 64 KB JSON |
 | timers | 64 pending, ≥ 30 ms |
