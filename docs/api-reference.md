@@ -671,6 +671,11 @@ Create a `pc.StandardMaterial`.
 - The space's splat is drawn after the `World` layer's transparent meshes and blends over them, so a
   transparent marker there is hidden inside a splat. The `AfterSplat` layer is drawn after the splat:
   `render.layers = [pc.app.scene.layers.getLayerByName("AfterSplat").id]`.
+- `useLighting: false` turns off the lights, not the ambient / skybox light, which still falls on `diffuse`
+  (white by default): an unlit colour goes in `emissive` with `diffuse` black. `createMaterial` sets that
+  black itself when only an emissive is given; on a `new pc.StandardMaterial()` it is yours to set.
+- Colours are sRGB in `pc.Color`. The space's tone mapping (ACES by default) still shifts an unlit colour
+  (#1a1a1a shows as #101010, #808080 as #9a9a9a); `mat.useTonemap = false` shows it exactly.
 - A StandardMaterial reads vertex normals whenever the space has a skybox, `useLighting: false`
   included. On WebGPU a mesh without normals turns the whole frame black: build them with
   `mesh.setNormals(pc.calculateNormals(positions, indices))` (lines: any constant normal).
