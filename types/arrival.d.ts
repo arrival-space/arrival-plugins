@@ -2649,6 +2649,20 @@ declare namespace ArrivalSpace {
     /** Character movement speed multiplier (1.0 = default). Scales physics and walk animation together. */
     function setPlayerSpeed(multiplier: number): void;
 
+    /**
+     * Third person: the visitor's avatar faces where it walks ("movement", the default) or where the camera looks
+     * ("view": it strafes). Other players see it. Set it back to "movement" in destroy(). API 1.50.0.
+     */
+    function setAvatarFacing(mode: "movement" | "view"): boolean;
+
+    /**
+     * Crouch ("crouch") or stand (null) an avatar on the Space's avatar locomotion (the Space setting "Avatar
+     * Locomotion"). The animation only, and not sent to other players. API 1.50.0.
+     * @param avatar a player's entity from net.getPlayers(); default the visitor's own
+     * @returns true when the Space's animation set has that stance and plays it
+     */
+    function setAvatarStance(stance: "crouch" | null, avatar?: pc.Entity): boolean;
+
     // ═══════════════════════════════════════════════════════════════════════════
     // AVATAR
     // ═══════════════════════════════════════════════════════════════════════════

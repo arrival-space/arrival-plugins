@@ -1783,6 +1783,47 @@ ArrivalSpace.setPlayerSpeed(0.3);
 ArrivalSpace.setPlayerSpeed(1);
 ```
 
+#### `ArrivalSpace.setAvatarFacing(mode)`
+
+Which way the visitor's avatar faces in third person: `"movement"` (the default: it turns to where it walks) or
+`"view"` (it faces where the camera looks, and strafes and steps back, as it always does in first person), for games
+that aim with the view. Other players see it. Set it back to `"movement"` in `destroy()`.
+Requires `ArrivalSpace.VERSION >= 1.50.0`.
+
+**Returns:** `boolean`
+
+#### `ArrivalSpace.setAvatarStance(stance, avatar?)`
+
+`"crouch"` plays the crouched idles, turns and walk on an avatar, `null` stands it up again. It works on the Space's
+avatar locomotion (the Space setting "Avatar Locomotion", a motion matching set); with the setting on Standard nothing
+changes. Requires `ArrivalSpace.VERSION >= 1.50.0`.
+
+| Param | Type | Description |
+|-------|------|-------------|
+| `stance` | `string \| null` | `"crouch"`, or `null` to stand |
+| `avatar` | `pc.Entity` | A player's `entity` from `ArrivalSpace.net.getPlayers()`; default: the visitor's own avatar |
+
+It is the animation only: the walking speed (`setPlayerSpeed`) and the height of the view
+(`setCameraTargetHeightOffset`) stay as they are. It is not sent to other players: the vibe tells them who crouches,
+and each client sets it on the avatars it shows.
+
+**Returns:** `boolean` - `true` when the Space's animation set has that stance and plays it on this avatar
+
+```javascript
+// this player crouches, and tells the others
+ArrivalSpace.setAvatarStance("crouch");
+ArrivalSpace.setPlayerSpeed(0.5);
+ArrivalSpace.net.send("myGame:crouch", { low: true });
+
+// the others show it
+ArrivalSpace.net.on("myGame:crouch", (m, sender) => {
+    const player = ArrivalSpace.net.getPlayers().find((p) => p.socketId === sender.socketId);
+    if (player?.entity) ArrivalSpace.setAvatarStance(m.low ? "crouch" : null, player.entity);
+});
+```
+
+See [`weapon-in-hand.mjs`](../examples/weapon-in-hand.mjs).
+
 #### `ArrivalSpace.setPlayerAnimSpeed(state, speed)`
 
 Set the animation playback speed for a specific state, **decoupled from movement speed**. Once set, the state's animation speed is no longer affected by `setPlayerSpeed` — the override is absolute. Pass `null` to remove the override and re-couple with movement speed.

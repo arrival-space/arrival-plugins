@@ -146,6 +146,7 @@ not documented — do not write new code that way.
 - `examples/splat-fire.mjs`, `examples/splat-fog.mjs`, `examples/splat-grass.mjs`: procedural GSplat examples for animated fire, volumetric fog, and dense grass using editable effect parameters.
 - `examples/annotation-marker.mjs`: texture panel UI with interaction.
 - `examples/vehicle-physics-model.mjs`: Ammo.js raycast vehicle, compound collision, custom GLB models, headlights, mount/dismount.
+- `examples/graybox-level.mjs`, `examples/target-range.mjs`, `examples/weapon-in-hand.mjs`: the parts of a third-person shooter, each on its own and working together: a level from a table with colliders, aiming and hits, an avatar's arms posed onto a weapon after its animation.
 - `examples/scavenger-hunt.mjs` + `examples/scavenger-item.mjs`: inter-plugin communication via event bus, plugin discovery with `getPlugins`, proximity collection, progress HUD + finish overlay. Best reference for multi-entity plugin architectures.
 
 ## Common Failure Modes

@@ -1,8 +1,8 @@
 {
   "version": 1,
-  "updated_at": "2026-10-09",
+  "updated_at": "2026-12-23",
   "source": "curated",
-  "total_entries": 72,
+  "total_entries": 75,
   "entries": [
     {
       "path": "examples/ray-probe.mjs",
@@ -564,6 +564,30 @@
       "summary": "Click an NPC and talk to it with your voice: ArrivalSpace.ai.voiceChat answers aloud in realtime and in character (persona, voice, greeting); the head label shows listening/speaking, the body gestures while it talks (npc.setActivity) and it keeps looking at you (npc.setLookTarget); walking away ends it. Requires API 1.25.0.",
       "script_name": "Voice NPC",
       "keywords": ["voice chat", "talk to npc", "speech to speech", "realtime voice", "microphone", "conversation", "voiceChat", "ai npc", "persona", "voice assistant", "createNPC", "setHeadLabel", "setActivity", "setLookTarget", "npc gestures", "look at player", "head tracking"]
+    },
+    {
+      "path": "examples/graybox-level.mjs",
+      "kind": "example",
+      "title": "Graybox Level",
+      "summary": "A walkable level of plain blocks, ramps and stairs built from one table: each piece is one line (place, size, turn, shape, colour). The meshes are made in code, one per colour, with a grid texture laid out in world metres; box colliders, one smooth slope for ramps and stairs, tagged walkable. From the Shooter template.",
+      "script_name": "Graybox Level",
+      "keywords": ["graybox", "greybox", "blockout", "level design", "level from code", "ramp", "stairs", "procedural mesh", "pc.Mesh", "setPositions", "setUvs", "canvas texture", "grid texture", "box collider", "walkable", "static rigidbody", "draw calls", "game map"]
+    },
+    {
+      "path": "examples/target-range.mjs",
+      "kind": "example",
+      "title": "Target Range",
+      "summary": "Shoot at targets that fall over when hit and stand up again: crosshair, score, accuracy, bullseye, sliding targets. Aims through the middle of the screen in first and third person, captures the mouse, taps on touch, others see the shots. Fires range:shot on the event bus, which Weapon in Hand answers. From the Shooter template.",
+      "script_name": "Target Range",
+      "keywords": ["shooter", "shooting", "fps", "third person shooter", "crosshair", "aim", "target", "hitscan", "raycastPhysics", "ray disc intersection", "pointer lock", "mouse capture", "tap to shoot", "disableClickToWalk", "tracer", "score hud", "bullseye", "multiplayer shots", "net.send", "event bus"]
+    },
+    {
+      "path": "examples/weapon-in-hand.mjs",
+      "kind": "example",
+      "title": "Weapon in Hand",
+      "summary": "Every avatar holds a pistol with both hands and aims it where its player looks, other players too: chest and head turn onto the aim, two-bone inverse kinematics put the hands on the weapon, on top of the platform's walking animation. C crouches (setAvatarStance), recoil on every Target Range shot. From the Shooter template. Requires API 1.50.0.",
+      "script_name": "Weapon in Hand",
+      "keywords": ["weapon", "gun", "pistol", "hold object", "hand bone", "RightHand", "inverse kinematics", "ik", "two bone ik", "arm pose", "aim pose", "upper body", "bone rotation", "onCameraPlaced", "setAvatarFacing", "setAvatarStance", "crouch", "strafe", "recoil", "avatar bones", "attach to hand"]
     }
   ]
 }
