@@ -2,7 +2,7 @@
   "version": 1,
   "updated_at": "2026-12-23",
   "source": "curated",
-  "total_entries": 75,
+  "total_entries": 76,
   "entries": [
     {
       "path": "examples/ray-probe.mjs",
@@ -564,6 +564,14 @@
       "summary": "Click an NPC and talk to it with your voice: ArrivalSpace.ai.voiceChat answers aloud in realtime and in character (persona, voice, greeting); the head label shows listening/speaking, the body gestures while it talks (npc.setActivity) and it keeps looking at you (npc.setLookTarget); walking away ends it. Requires API 1.25.0.",
       "script_name": "Voice NPC",
       "keywords": ["voice chat", "talk to npc", "speech to speech", "realtime voice", "microphone", "conversation", "voiceChat", "ai npc", "persona", "voice assistant", "createNPC", "setHeadLabel", "setActivity", "setLookTarget", "npc gestures", "look at player", "head tracking"]
+    },
+    {
+      "path": "examples/vr-builder.mjs",
+      "kind": "example",
+      "title": "VR Builder",
+      "summary": "Build things by talking, without leaving VR: an AI voice (ai.voiceChat with tools) takes the request, this.aiComplete writes a complete vibe, a preview runs from memory in front of the player, Keep saves it with createPlugin. A panel of canvas textures clicked with the VR ray or a mouse. The creator can put it on their own AI key and set answer length and daily budgets (model, aiAnswerTokens, aiVisitorBudget, aiDailyBudget). Requires API 1.29.0.",
+      "script_name": "VR Builder",
+      "keywords": ["vr", "build in vr", "vr panel", "vr menu", "xr ray click", "voice command", "voiceChat tools", "ai code generation", "generate vibe", "aiComplete", "own api key", "owner key", "aiAnswerTokens", "aiVisitorBudget", "aiDailyBudget", "ai budget", "createPlugin", "run code from memory", "preview", "canvas texture", "speech to object"]
     },
     {
       "path": "examples/graybox-level.mjs",

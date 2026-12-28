@@ -2548,7 +2548,7 @@ Run a completion. Provide **either** `prompt` (one user turn, no history) **or**
 | `opts.messages` | `Array?` | Turns `[{role: 'user'\|'assistant', content, images?}]` |
 | `opts.images` | `string[]?` | Images for the model to look at, with `prompt` (or added to the last user turn): https URLs or data: URLs (e.g. a canvas the plugin drew, a photo the visitor picked). At most 4 per request. Every provider takes them except an owner GLM key on a text-only model |
 | `opts.provider` | `string?` | `'luna'` (free, default) `\| 'openai' \| 'anthropic' \| 'glm'` (owner key) |
-| `opts.effort` | `string?` | Free model only: `'low' \| 'medium'` (default) `\| 'high'` — more reasoning: better code, slower, costs more of the daily budget |
+| `opts.effort` | `string?` | Free model, or an owner key with `aiAnswerTokens` set: `'low' \| 'medium'` (default) `\| 'high'` — more reasoning: better code, slower, costs more of the daily budget |
 | `opts.entityId` | `string?` | The placed vibe entity ID — **required to spend the owner's paid key** |
 | `opts.signal` | `AbortSignal?` | Cancels: stops waiting **and** stops the model call server-side, freeing one of the visitor's 2 concurrent-call slots; resolves to `{ error: 'Cancelled.', code: 'aborted' }` |
 
@@ -2559,7 +2559,7 @@ Run a completion. Provide **either** `prompt` (one user turn, no history) **or**
 | `code` | Meaning |
 |---|---|
 | `budget_exceeded` | A daily budget is spent; `scope` is `'visitor'`, `'guest'`, `'space'` or `'platform'` (or `'owner'` on an owner key); `resetsAt` is the ISO time it resets (UTC midnight) |
-| `busy` | This visitor already has 2 free-model calls running (a space: 10) |
+| `busy` | This visitor already has 2 free-model calls running (a space: 10); on an owner key with budgets, the calls running now could use up what is left |
 | `bad_request` | Input over the limits below, missing prompt, or an unknown space |
 | `no_answer` | The model used its whole output budget reasoning and produced no text |
 | `provider_error` / `not_configured` | Model unavailable |
@@ -2572,8 +2572,19 @@ The promise never rejects — a cancel included.
 `bad_request`, never silent truncation. It is free to the plugin and bounded by
 daily dollar budgets — $0.50 per signed-in visitor, $0.10 per guest, $5 per
 space — enough for hundreds of chat answers or ~15 very large coding requests a
-visitor. Owner keys keep short NPC limits: `system` ≤ 4000 chars, the last 20
-messages of ≤ 2000 chars each, 800-token answers. Long answers are fine: the
+visitor. Owner keys have short NPC limits by default: `system` ≤ 4000 chars, the last 20
+messages of ≤ 2000 chars each, 800-token answers. The owner lifts them on the placed vibe,
+with params the server reads (declare them as public fields to have them in the editor panel):
+
+| Param | Default | |
+|---|---|---|
+| `model` | a cheap one | The provider's model id |
+| `aiAnswerTokens` | 800 | Longest answer, reasoning included, up to 32000. Above 800 the call takes the free model's input limits and `effort`, and the two budgets below apply |
+| `aiVisitorBudget` | 0.5 | USD a day for one visitor; 0 = only the owner, who has no limit of their own |
+| `aiDailyBudget` | 5 | USD a day for this vibe, the owner's calls included |
+
+A param counts once it is saved with a value other than the class's default, so give these fields
+the defaults above. Long answers are fine: the
 free model writes ~90 output tokens/s, so a large piece of code takes minutes,
 and the promise resolves when it is done (the server hands over after 20 s and
 `ai.complete` polls for the result).
