@@ -13,6 +13,8 @@
  * - the creator's own AI key: a bigger model, how long its answers may be, and what a visitor and the
  *   whole vibe may spend a day (the server reads model and the ai* params of the placed vibe)
  * - running a vibe from memory: nothing is uploaded or saved until Keep
+ * - ArrivalSpace.agent.ask: what a single new object is not (change what stands there, a detailed model,
+ *   several things) goes to the person's own Space Agent; it saves its work itself (API 1.51.0, editors)
  * - ArrivalSpace.createPlugin: Keep saves the vibe to the Space (editors only)
  * - a panel of meshes with canvas textures, clicked with the VR ray (onEntityClick) or a mouse
  *
@@ -41,8 +43,12 @@ Facts:
 - A click or VR trigger on a part: ArrivalSpace.onEntityClick(entity, (ev) => { ev.stopPropagation(); ... }). A sound: ArrivalSpace.playSound('sfx:click').`;
 
 const VOICE = `You help someone build things in the 3D space they are standing in, often in a VR headset. You are an AI voice; say one short sentence at a time, in their language.
-When they describe a thing to make, call build with a complete description in English: shape, size, materials, colours, motion, as they said it, filling gaps sensibly. Do not ask questions first unless you cannot tell what they want.
-When they want the thing in front of them different, call change with what to change. When they are happy with it or ask to save it, call keep. When they do not want it, call discard.
+First decide which of these it is:
+- About something that already stands in the space (paint it, move it, make it bigger, remove it, "the bench", "that tree"), a realistic or detailed model, or several things at once: call agent, if you have that tool, with the whole request in English. It works in the space itself, takes minutes and saves by itself.
+- About the preview you just made: call change with what to change.
+- One new simple thing: call build with a complete description in English: shape, size, materials, colours, motion, as they said it, filling gaps sensibly.
+Do not ask questions first unless you cannot tell what they want.
+When they are happy with the preview or ask to save it, call keep. When they do not want it, call discard.
 Building takes up to a minute or two. Messages in [square brackets] come from the program, not from them: tell them what happened in your own words.`;
 
 const PANEL_W = 1.1;
@@ -277,6 +283,8 @@ export class VrBuilder extends ArrivalScript {
 
     _talk() {
         const text = (name, description) => ({ type: "object", properties: { [name]: { type: "string", description } }, required: [name] });
+        // the page asks an editor once whether vibes may use their agent; in VR it could not
+        if (!this.app.xr.active) void ArrivalSpace.agent?.requestAccess();
         const chat = ArrivalSpace.ai.voiceChat({
             instructions: VOICE,
             voice: this.voice,
@@ -284,15 +292,20 @@ export class VrBuilder extends ArrivalScript {
             entity: this.entity,
             tools: [
                 {
-                    name: "build", description: "Makes a new thing in front of them. Replaces an unsaved preview.",
+                    name: "build", description: "Makes ONE NEW simple object in front of them, as an unsaved preview. Never for a thing that is already in the space.",
                     parameters: text("description", "The complete thing to make, in English"),
                     run: ({ description }) => this._start(description, false),
                 },
                 {
-                    name: "change", description: "Changes the preview that stands in front of them.",
+                    name: "change", description: "Changes the unsaved preview made with build. Not for other things in the space.",
                     parameters: text("change", "What to change, in English"),
                     run: ({ change }) => this._start(change, true),
                 },
+                ...(ArrivalSpace.agent && ArrivalSpace.canEditSpace() ? [{
+                    name: "agent", description: "Their Space Agent works on the space itself: use it to change, paint, move or remove anything that is already there, and for detailed models or several things at once.",
+                    parameters: text("request", "The whole request, in English"),
+                    run: ({ request }) => this._askAgent(request),
+                }] : []),
                 { name: "keep", description: "Saves the preview to the space.", run: () => this._keep() },
                 { name: "discard", description: "Removes the preview, or cancels the build under way.", run: () => this._discard() },
             ],
@@ -352,6 +365,25 @@ export class VrBuilder extends ArrivalScript {
         const chat = this._chat;
         while (chat?.state === "speaking") await new Promise((resolve) => setTimeout(resolve, 200));
         if (chat && chat.state !== "ended") chat.say(`[${text}]`);
+    }
+
+    // ── bigger jobs: the person's Space Agent ─────────────────────────────────────
+
+    _askAgent(request) {
+        if (this._busy) return "Still busy with the last one. They can cancel it.";
+        const abort = this._abort = new AbortController();
+        this._busy = "The Space Agent is working";
+        this._say(`${this._busy}...`, request);
+        ArrivalSpace.agent.ask(request, { signal: abort.signal, onProgress: (step) => this._say(`${step}...`) }).then((result) => {
+            if (this._gone) return;
+            if (this._abort === abort) this._abort = null;
+            this._busy = "";
+            const inVr = result.code === "not_allowed" && this.app.xr.active;
+            const text = inVr ? "Leave VR and press Talk there once: the page has to ask you first." : result.answer ?? result.error;
+            this._say(text);
+            this._tell(result.answer ? `Their Space Agent is done: ${text}` : `The Space Agent did not do it: ${text}`);
+        });
+        return "Started. It can take a few minutes; you will be told when it is done.";
     }
 
     // ── building ─────────────────────────────────────────────────────────────────

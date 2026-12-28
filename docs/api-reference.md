@@ -2711,6 +2711,64 @@ tool — both built on `ai.complete`.
 
 ---
 
+### The Space Agent, asked by a vibe (`ArrivalSpace.agent`)
+
+**Requires `ArrivalSpace.VERSION` ≥ `1.51.0`.**
+
+`ai.complete` answers with text and touches nothing. The Space Agent works on the Space: it writes vibes, builds
+models in Blender, places and changes things and saves them, and everyone in the Space sees them appear. With this a
+vibe can be a chat or build interface of its own.
+
+A request runs as the person who is in the Space: with their rights, on their own AI usage, with the model they picked
+for the agent. So the creator pays nothing for visitors, and visitors change nothing.
+
+| Who asks | What happens |
+|---|---|
+| Someone who can edit the Space | Asked once per Space whether vibes may use their agent. Then it builds, within a daily limit per Space ($5 unless they change it); limit and permission are in their settings on explore.arrival.space, under Developer |
+| Anyone else | Not asked. The free model answers questions about the Space and changes nothing |
+
+The permission counts for every vibe in the Space. The vibes of a Space share one conversation per person, which
+remembers earlier requests; the person's own chat with the agent, their other Spaces, library, avatars and memory are
+out of reach. The agent has no browser in these requests: it does not look at or test what it built.
+
+#### `ArrivalSpace.agent.ask(prompt, options?)`
+
+| Option | Type | Description |
+|---|---|---|
+| `onProgress` | `(text: string) => void` | What the agent is doing now, a short line at a time. Quick requests may have none |
+| `signal` | `AbortSignal` | Stops the agent. What it changed so far stays |
+
+**Returns:** `Promise<{ answer, changed, questions? } | { error, code }>`, never rejects. It takes from some seconds to
+several minutes, one request at a time. Where the person stands and looks goes along ("here", "in front of me").
+`questions` (`[{ question, options, multiSelect }]`): it needs to know something; answer with the next `ask()`.
+`error` is text for the person.
+
+| `code` | Meaning |
+|---|---|
+| `not_allowed` | The editor said no, or was not asked yet and is in VR, where the question can't be shown |
+| `limit` | Today's limit for vibes here, or the person's AI usage, is used up |
+| `busy` | A vibe's request is still running |
+| `reload` | The page was in another Space before; it has to be loaded anew |
+| `aborted` / `ai_off` / `failed` | Stopped / AI features are off (iOS app) / it did not work |
+
+#### `ArrivalSpace.agent.requestAccess()`
+
+Asks an editor now, when they were not asked yet: on a button before entering VR, for example. After a no it does not
+ask again until the page is loaded anew. **Returns:** `Promise<boolean>`, for a visitor always `true`.
+
+```javascript
+const stop = new AbortController();
+const res = await ArrivalSpace.agent.ask('Put a wooden bench here', {
+    signal: stop.signal,
+    onProgress: (step) => { this._status.textContent = step; },
+});
+this._status.textContent = res.answer ?? res.error;
+```
+
+Example: [`examples/agent-chat.mjs`](../examples/agent-chat.mjs), a chat window of your own.
+
+---
+
 ### Multiplayer
 
 See `docs/multiplayer.md` for `attribute()` and `ArrivalSpace.net`.

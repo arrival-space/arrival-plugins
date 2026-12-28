@@ -1835,6 +1835,22 @@ declare namespace ArrivalSpace {
      * const res = await ArrivalSpace.ai.complete({ prompt: 'Who are you?' });
      * if (res?.answer) showBubble(res.answer);
      */
+    /** The Space Agent, asked by a vibe (API 1.51.0): runs as the person in the Space, on their AI usage. */
+    namespace agent {
+        type AgentResult =
+            | { answer: string; changed: boolean; questions?: Array<{ question: string; options: string[]; multiSelect: boolean }> }
+            | { error: string; code: 'not_allowed' | 'limit' | 'busy' | 'reload' | 'aborted' | 'ai_off' | 'failed' };
+
+        /**
+         * Ask it to build or change something in this Space, or a question about it. An editor is asked once per
+         * Space whether vibes may use their agent; a visitor gets answers only. Never rejects.
+         */
+        function ask(prompt: string, options?: { onProgress?: (text: string) => void; signal?: AbortSignal }): Promise<AgentResult>;
+
+        /** Asks an editor for the permission now (not in VR); true when vibes may ask. */
+        function requestAccess(): Promise<boolean>;
+    }
+
     namespace ai {
         /**
          * Run a one-shot completion. Provide EITHER `prompt` (one user turn, no
