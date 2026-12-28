@@ -46,6 +46,34 @@ print(img.size)
 
 Call it with `files: ["assets/floor.png"]` and `save: ["floor_512.png"]`.
 
+## Placing and changing many objects (`entities`)
+
+With `entities: true` the script gets every object of the space as `$ARRIVAL_IN/assets/entities.json`, an array of
+`{ id, type, data }`, and an `entities.json` it writes is saved back as `space/entities/<id>.json` files. A new id, or
+none, is a new object; an id that exists has its `data` replaced; objects left out stay as they are.
+
+```python
+import json, math, random
+
+random.seed(7)
+json.dump([{
+    "type": "UserModelEntity",
+    "data": {
+        "displayName": f"Coral {i + 1}",
+        "glbUrl": f"assets/coral-{i % 4 + 1}.glb",
+        "position": {"x": 12 * math.cos(i * 2.4) * math.sqrt(i / 200), "y": 0, "z": 12 * math.sin(i * 2.4) * math.sqrt(i / 200)},
+        "rotation": {"x": 0, "y": random.uniform(0, 360), "z": 0},
+        "scale": random.uniform(0.7, 1.3),
+    },
+} for i in range(200)], open("entities.json", "w"))
+```
+
+Moving what is there: read `$ARRIVAL_IN/assets/entities.json`, change the `data` of the ones you mean, write only those.
+
+Each one is its own object: the user can select and move it, and it is drawn on its own. Objects with the same `glbUrl`
+share its geometry and textures, not its draw calls: 300 small models from 4 files make about 4,200 draw calls (100 fps on
+a desktop GPU).
+
 ## Limits
 
 Same sandbox as `generate_model`: no network, no GPU, 2 CPUs, 8 GB memory, up to 15 minutes
