@@ -2725,11 +2725,11 @@ for the agent. So the creator pays nothing for visitors, and visitors change not
 | Who asks | What happens |
 |---|---|
 | Someone who can edit the Space | Asked once per Space whether vibes may use their agent. Then it builds, within a daily limit per Space ($5 unless they change it); limit and permission are in their settings on explore.arrival.space, under Developer |
-| Anyone else | Not asked. The free model answers questions about the Space and changes nothing |
+| Anyone else | Not asked. The free model answers questions about the Space and changes nothing, up to 25 cents a day per person over all Spaces, while their free AI budget lasts |
 
 The permission counts for every vibe in the Space. The vibes of a Space share one conversation per person, which
 remembers earlier requests; the person's own chat with the agent, their other Spaces, library, avatars and memory are
-out of reach. The agent has no browser in these requests: it does not look at or test what it built.
+out of reach, and so is who may enter or copy the Space, its password and its address. The agent has no browser in these requests: it does not look at or test what it built.
 
 #### `ArrivalSpace.agent.ask(prompt, options?)`
 
