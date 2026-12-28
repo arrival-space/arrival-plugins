@@ -102,9 +102,14 @@ No `import`, `WebSocket`, `WebAssembly`, files or environment.
 | `state` / `onState(callback)` | the shared state (`null` before the first) |
 | `status` / `onStatus(callback)` | `{ running, mode, reason }` |
 | `mode` | `"server"` while a server class can run in this Space, else `"none"` |
-| `restart()` / `logs()` | editors only: restart it with its saved state / the Space's server log lines |
+| `restart()` / `logs()` | editors only: `save()`, then `start(saved)` on a new instance / the Space's server log lines |
 
 Clients older than API 1.49.0 have no `this.server` (`undefined`); `this.server?.status.running` is false there.
+
+A server class is a plain class: in the Space's page, `await import(<the vibe entity's glbUrl>)` returns it with the
+file's other exports, and `new` makes an instance without the platform. What the server puts on `this` (`players`,
+`send`, `broadcast`, `setState`, `now`, timers) is then whatever the caller assigns, so clicks, time and a restart
+can be played through in one call. Such an instance has no CPU, memory or browser-globals limits.
 
 ## Limits
 
