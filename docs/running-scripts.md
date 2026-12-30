@@ -26,7 +26,7 @@ the files you pass in.
 
 ## Inputs and outputs
 
-- `files`: workspace paths (`"assets/tex.png"`) or https URLs. They arrive in
+- `files`: up to 50 workspace paths (`"assets/tex.png"`) or https URLs. They arrive in
   `$ARRIVAL_IN/assets/`; `$ARRIVAL_INPUTS` is a JSON list of their names in order.
 - **The working directory is the output directory.** Write files with plain relative paths.
 - Every file you write comes back as a permanent CDN URL in the result.

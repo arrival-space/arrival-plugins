@@ -41,6 +41,9 @@ export class MyPlugin extends ArrivalScript {
 - If your plugin allocates resources, clean them up in `destroy()`.
 - A plugin's script is at most 2 MB (2,097,152 characters). A bigger one is refused wherever it is
   added to a space (a copy, Save as New, the editor, the API) - only the space agent's own save skips the check.
+- A script that reads or writes `localStorage`, `sessionStorage`, `indexedDB` or `document.cookie` is refused
+  (`Forbidden member access: .localStorage`). What outlives the visit goes in params, `ArrivalSpace.fs`,
+  `ArrivalSpace.pluginStore` or `ArrivalSpace.userData`; what doesn't, in a field of the class.
 
 ## Lifecycle Hooks
 

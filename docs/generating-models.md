@@ -123,6 +123,7 @@ Hard limits, separate from that budget:
 |---|---|
 | file in `space/assets/` | **256 MB**. A larger file is not uploaded on save, and nothing that references it is saved either |
 | workspace file passed in `files` | 256 MB |
+| entries in `files` | 50 per run |
 | total output of one run | 512 MB |
 
 ## Using the result

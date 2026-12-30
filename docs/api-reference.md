@@ -1136,6 +1136,7 @@ the same names in every gate. Data the gate API doesn't set (entity data, e.g. t
 |-----|-------|
 | `dynamicGate.scale` | `{ w, h }`, default `1`; the editor allows 0.1–10. The screen is `w` m wide and `2 × h` m tall and stands on the gate's origin (its centre about `h` m above it) |
 | `dynamicGate.frameSize` | Factor on the frame's thickness, default `1` |
+| `dynamicGate.frameless` | `true`: no frame, and the gate is not solid - players walk through it. A collider for it is the vibe's own |
 | `videoURL` | The screen: a URL, several separated by `;` or new lines (pages), or HTML code — text starting with `<` — shown live on the screen; with `<!-- render-mode: static -->` in it, it is rendered to an image instead |
 
 #### `ArrivalSpace.getCenterAsset()`

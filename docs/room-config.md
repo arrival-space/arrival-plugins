@@ -197,6 +197,15 @@ All of these are **sub-fields of the single `framePosteffectParams` object**, e.
 | `introSoundLoop` | bool | `false` | | Loop the ambient sound |
 | `introSoundVolume` | number | `1` | 0–1 | Ambient sound volume |
 
+Voice chat *(panel: Pro › Multiplayer)*:
+
+| key | type | default | values | effect |
+|---|---|---|---|---|
+| `disableVoiceChat` | bool | `false` | | No voice chat in the space *(reload-required)* |
+| `voiceVolume` | number | `1` | 0–3 | Factor on everyone's voice |
+| `voiceFalloff` | number | `1` | 0–3 | How fast voices fade with distance: 0 dB up to 2 m, −10 × this at 15 m, −35 × this at 60 m, silent past 100 m. `0`: equally loud everywhere, no 100 m limit |
+| `voiceReverb` | number | `20` | 0–100 | Reverb on voices; none for a visitor who turned reverb off in their settings |
+
 ---
 
 ## 9. Avatar overrides  *(advanced; set by AI/import — no current UI control)*
@@ -404,6 +413,9 @@ records. Setting them on `RoomInfo.data` does nothing.
   loaded as the entity's collider (a splat's generated collision mesh, or one for a model); not
   read with `noCollision: true`, on an image or cutscene, or when the entity has a `data.collision`
   shape.
+- **Content folder** — an entity's folder is `data.folderId`, the id of an entry in the room's
+  `contentFolders` (section 13); a `folderId` beside `data` is not read. What
+  `ArrivalSpace.getSpaceContent()` returns has it at the top level.
 - **Transparent Depth Prepass** (the editor's toggle of that name) — entity `data`:
   `transparentDepthPrepass: true` draws a GLB's texture-transparent parts only where
   they are its front-most layer, so the model doesn't show its own far side or
